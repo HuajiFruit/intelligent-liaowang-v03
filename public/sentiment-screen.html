@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#15101a">
+  <title>舆情态势大屏 · 瞭望与问数系统</title>
+  <link rel="stylesheet" href="/advanced-admin.css">
+</head>
+<body class="screen-body sentiment-screen">
+  <main class="screen-shell">
+    <header class="screen-header">
+      <a class="screen-brand" href="/advanced-admin.html"><i data-lucide="radar" aria-hidden="true"></i><span>瞭望与问数系统</span></a>
+      <h1 class="screen-title">舆情态势大屏</h1>
+      <div class="screen-time"><i data-lucide="clock-3" aria-hidden="true"></i><b id="screenClock">--</b></div>
+    </header>
+
+    <section class="screen-kpis" aria-label="舆情指标">
+      <article class="screen-kpi"><span>舆情信息总量</span><strong id="kpiTotal">--</strong><small id="kpiTotalNote">正在读取</small></article>
+      <article class="screen-kpi"><span>正面倾向占比</span><strong id="kpiPositive">--</strong><small id="kpiPositiveNote">正在读取</small></article>
+      <article class="screen-kpi"><span>风险关注条目</span><strong id="kpiRisk">--</strong><small id="kpiRiskNote">正在读取</small></article>
+      <article class="screen-kpi"><span>实时监测主题</span><strong id="kpiTopics">--</strong><small id="kpiTopicsNote">正在读取</small></article>
+    </section>
+
+    <section class="screen-grid">
+      <div class="screen-column">
+        <article class="screen-card"><h2>近 7 日舆情热度趋势</h2><div class="screen-chart-wrap"><canvas id="sentimentTrend"></canvas></div></article>
+        <article class="screen-card"><h2>情感分布</h2><div class="screen-chart-wrap compact"><canvas id="sentimentPie"></canvas></div></article>
+      </div>
+      <div class="screen-column">
+        <article class="screen-card"><h2>风险指数变化</h2><div class="screen-chart-wrap"><canvas id="riskTrend"></canvas></div></article>
+        <article class="screen-card"><h2>关注领域占比</h2><div class="screen-chart-wrap compact"><canvas id="domainChart"></canvas></div></article>
+      </div>
+      <div class="screen-column">
+        <article class="screen-card"><h2>热点话题榜</h2><div class="screen-list" id="hotTopics"></div></article>
+        <article class="screen-card"><h2>风险预警动态</h2><div class="screen-list" id="riskAlerts"></div></article>
+        <article class="screen-card"><h2>监测任务运行态势</h2><div class="screen-center-number"><strong id="watchingTopics">--</strong><span>个主题正在持续监测</span></div></article>
+      </div>
+    </section>
+  </main>
+
+  <script src="/vendor/lucide.js"></script>
+  <script src="/vendor/chart.js"></script>
+  <script>
+  (() => {
+    'use strict';
+    const charts = {};
+    const fmt = new Intl.NumberFormat('zh-CN');
+    const $ = (id) => document.getElementById(id);
+    const escapeHtml = (v) => String(v ?? '').replace(/[&<>'"]/g, (c) => ({ '&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;' }[c]));
+    const fallback = {
+      total: 0, positive: 0, risk: 0, topics: 0,
+      labels: ['—','—','—','—','—','—','—'], trend: [0,0,0,0,0,0,0], riskTrend: [0,0,0,0,0,0,0],
+      sentiment: { labels:['正面','中性','负面'], values:[0,0,0] },
+      domains: { labels:['暂无主题'], values:[0] }, hotTopics: [], alerts: [{ text:'暂无可用舆情数据', tone:'warn' }]
+    };
+    function n(value, alt = 0) { const x = Number(value); return Number.isFinite(x) ? x : alt; }
+    function value(source, keys, fallbackValue) { for (const key of keys) if (source?.[key] !== undefined) return source[key]; return fallbackValue; }
+    function array(source, keys, fallbackValue) { const found = value(source, keys, fallbackValue); return Array.isArray(found) ? found : fallbackValue; }
+    function iconize() { window.lucide?.createIcons?.(); }
+    async function getJson(url) {
+      try {
+        const response = await fetch(url, { credentials:'same-origin', headers:{ Accept:'application/json' } });
+        if (!response.ok) return null;
+        const payload = await response.json();
+        if (payload.success === false || (payload.code !== undefined && Number(payload.code) !== 0)) return null;
+        return payload;
+      } catch (_) { return null; }
+    }
+    async function getData() {
+      const [sentimentPayload, visualPayload, warehousePayload, reportPayload] = await Promise.all([
+        getJson('/api/admin/advanced/sentiment-data'),
+        getJson('/api/admin/advanced/visual-data'),
+        getJson('/api/admin/advanced/warehouse?page=1&pageSize=100&limit=100'),
+        getJson('/api/report/summary')
+      ]);
+      return {
+        sentiment: sentimentPayload?.data || sentimentPayload || {},
+        visual: visualPayload?.data || visualPayload || {},
+        warehouse: Array.isArray(warehousePayload?.items) ? warehousePayload.items : (Array.isArray(warehousePayload?.data) ? warehousePayload.data : []),
+        report: reportPayload?.data || reportPayload || {}
+      };
+    }
+    function sentimentOf(text) {
+      const source = String(text || '').toLowerCase();
+      const positiveWords = ['增长','提升','成功','利好','创新','改善','突破','满意','稳定','支持','positive','success'];
+      const negativeWords = ['下降','下滑','风险','失败','危机','投诉','损失','警告','问题','事故','negative','failure'];
+      const score = positiveWords.reduce((sum, word) => sum + (source.includes(word) ? 1 : 0), 0) - negativeWords.reduce((sum, word) => sum + (source.includes(word) ? 1 : 0), 0);
+      return score > 0 ? 'positive' : score < 0 ? 'negative' : 'neutral';
+    }
+    function dateKey(value) { const date = new Date(value); return Number.isNaN(date.getTime()) ? '' : `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}-${String(date.getDate()).padStart(2,'0')}`; }
+    function normalized(bundle) {
+      const raw = bundle.sentiment || {};
+      const metrics = raw.metrics || raw.counts || raw.overview || raw;
+      const warehouse = Array.isArray(bundle.warehouse) ? bundle.warehouse : [];
+      const distribution = (input, fallbackValue) => {
+        if (Array.isArray(input)) {
+          return {
+            labels: input.map((item) => item.name || item.label || '未分类'),
+            values: input.map((item) => n(item.value ?? item.count, 0))
+          };
+        }
+        if (input && Array.isArray(input.labels) && Array.isArray(input.values)) return input;
+        return fallbackValue;
+      };
+      let sentiment = distribution(value(raw, ['sentiment','sentimentDistribution','items'], null), fallback.sentiment);
+      const localCounts = { positive:0, neutral:0, negative:0 };
+      const dayCounts = new Map(); const keywordCounts = new Map();
+      warehouse.forEach((item) => {
+        const kind = sentimentOf([item.title, item.brief || item.summary, item.keyword].join(' ')); localCounts[kind] += 1;
+        const key = dateKey(item.createdAt || item.created_at || item.time); if (key) { const day = dayCounts.get(key) || { total:0, negative:0 }; day.total += 1; if (kind === 'negative') day.negative += 1; dayCounts.set(key, day); }
+        const keyword = String(item.keyword || '').trim(); if (keyword) keywordCounts.set(keyword, (keywordCounts.get(keyword) || 0) + 1);
+      });
+      if (!sentiment.values.some((item) => n(item, 0)) && warehouse.length) sentiment = { labels:['正面','中性','负面'], values:[localCounts.positive, localCounts.neutral, localCounts.negative] };
+      const positiveIndex = sentiment.labels.findIndex((label) => String(label).includes('正'));
+      const negativeIndex = sentiment.labels.findIndex((label) => String(label).includes('负'));
+      const distributionTotal = sentiment.values.reduce((sum, item) => sum + n(item, 0), 0);
+      const positive = distributionTotal && positiveIndex >= 0 ? n(sentiment.values[positiveIndex], 0) * 100 / distributionTotal : 0;
+      const risk = negativeIndex >= 0 ? n(sentiment.values[negativeIndex], 0) : localCounts.negative;
+      const total = n(value(bundle.visual, ['total','warehouse','warehouseTotal'], bundle.report.warehouseTotal), n(value(metrics, ['total','sentimentTotal','totalSentiment'], 0), 0));
+      const topics = n(bundle.report.keywordCount, keywordCounts.size);
+      const labels = [], trend = [], riskTrend = [];
+      for (let offset = 6; offset >= 0; offset -= 1) {
+        const date = new Date(); date.setHours(0,0,0,0); date.setDate(date.getDate() - offset); const day = dayCounts.get(dateKey(date)) || { total:0, negative:0 };
+        labels.push(new Intl.DateTimeFormat('zh-CN', { month:'numeric', day:'numeric', weekday:'short' }).format(date)); trend.push(day.total); riskTrend.push(day.total ? Math.round(day.negative / day.total * 100) : 0);
+      }
+      const ranked = [...keywordCounts.entries()].sort((a,b) => b[1]-a[1]).slice(0,5);
+      const rankedTotal = ranked.reduce((sum, item) => sum + item[1], 0);
+      const domains = ranked.length ? { labels:ranked.slice(0,4).map((item) => item[0]), values:ranked.slice(0,4).map((item) => rankedTotal ? Math.round(item[1] * 100 / rankedTotal) : 0) } : fallback.domains;
+      const hotTopics = ranked.map(([title, score], index) => ({ title, score, tag:index < 2 ? '热门' : index < 4 ? '关注' : '正常' }));
+      const alerts = risk ? [{ text:`最近样本中发现 ${risk} 条负面倾向信息`, tone:'danger' }] : [{ text:'最近样本中未发现负面倾向信息', tone:'ok' }];
+      return { total, positive, risk, topics, labels, trend, riskTrend, sentiment, domains, hotTopics, alerts };
+    }
+    function setKpi(id, valueText, note) { $(id).textContent = valueText; $(id + 'Note').textContent = note; }
+    function chart(name, canvas, config) { if (charts[name]) charts[name].destroy(); charts[name] = new Chart($(canvas), config); }
+    function axis() { return { grid:{ color:'rgba(232, 170, 121, .11)' }, ticks:{ color:'#cbb3a0', font:{ size:10 } }, border:{ display:false } }; }
+    function render(data) {
+      setKpi('kpiTotal', fmt.format(data.total), '当前内容仓库记录');
+      setKpi('kpiPositive', data.positive.toFixed(1) + '%', '正面信息占比');
+      setKpi('kpiRisk', fmt.format(data.risk), '最近样本负面倾向数');
+      setKpi('kpiTopics', fmt.format(data.topics), '去重关键词主题数');
+      $('watchingTopics').textContent = fmt.format(data.topics);
+      chart('trend', 'sentimentTrend', { type:'line', data:{ labels:data.labels, datasets:[{ label:'热度', data:data.trend, borderColor:'#ffae57', backgroundColor:'rgba(255, 154, 75, .14)', fill:true, tension:.38, pointRadius:2.5, pointBackgroundColor:'#ffe2b5', borderWidth:2 }] }, options:{ responsive:true, maintainAspectRatio:false, plugins:{ legend:{ display:false }, tooltip:{ backgroundColor:'#3b1f25', titleColor:'#fff0e0', bodyColor:'#ffd7ba', padding:9 } }, scales:{ x:axis(), y:{ ...axis(), beginAtZero:true } } } });
+      chart('risk', 'riskTrend', { type:'line', data:{ labels:data.labels, datasets:[{ label:'风险指数', data:data.riskTrend, borderColor:'#ff7188', backgroundColor:'transparent', tension:.35, pointRadius:3, pointBackgroundColor:'#ffbbca', borderWidth:2 }] }, options:{ responsive:true, maintainAspectRatio:false, plugins:{ legend:{ display:false } }, scales:{ x:axis(), y:{ ...axis(), min:0, max:100 } } } });
+      const sentiment = data.sentiment || fallback.sentiment;
+      chart('pie', 'sentimentPie', { type:'doughnut', data:{ labels:sentiment.labels, datasets:[{ data:sentiment.values, backgroundColor:['#46d19b','#4fa6ff','#ff7188'], borderColor:'#10233c', borderWidth:3 }] }, options:{ responsive:true, maintainAspectRatio:false, cutout:'62%', plugins:{ legend:{ position:'bottom', labels:{ color:'#d7bea9', padding:13, boxWidth:9, font:{ size:10 } } } } } });
+      const domains = data.domains || fallback.domains;
+      chart('domain', 'domainChart', { type:'bar', data:{ labels:domains.labels, datasets:[{ data:domains.values, backgroundColor:['#ffae57','#f27a84','#9b8cff','#4fa6ff'], borderRadius:5, barThickness:15 }] }, options:{ responsive:true, maintainAspectRatio:false, plugins:{ legend:{ display:false } }, scales:{ x:axis(), y:{ ...axis(), beginAtZero:true, max:100 } } } });
+      renderTopics(data.hotTopics || []);
+      renderAlerts(data.alerts || fallback.alerts);
+    }
+    function tagClass(tag) { return tag === '热门' ? 'is-hot' : tag === '关注' ? 'is-watch' : 'is-normal'; }
+    function renderTopics(items) { $('hotTopics').innerHTML = items.length ? items.map((item) => `<div class="screen-list-row"><span class="sentiment-tag ${tagClass(item.tag || '正常')}">${escapeHtml(item.tag || '正常')}</span><span>${escapeHtml(item.title || item.name || item.topic)}</span><b>${n(item.score ?? item.value ?? item.count, 0)}</b></div>`).join('') : '<div class="screen-list-row"><span>暂无热点主题数据</span></div>'; }
+    function renderAlerts(items) { $('riskAlerts').innerHTML = items.map((item) => `<div class="screen-list-row"><i class="status-mark${item.tone === 'warn' ? ' is-warning' : item.tone === 'danger' ? ' is-danger' : ''}"></i><span>${escapeHtml(item.text || item.message || item.name)}</span></div>`).join(''); }
+    function clock() { $('screenClock').textContent = new Date().toLocaleString('zh-CN', { hour12:false }); }
+    async function refresh() { render(normalized(await getData())); }
+    clock(); iconize(); refresh(); setInterval(clock, 1000); setInterval(refresh, 30000);
+  })();
+  </script>
+</body>
+</html>

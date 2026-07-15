@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#10211c">
+  <title>系统管理 - 瞭望与问数系统</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body class="dashboard-body">
+  <div class="app-shell">
+    <aside class="sidebar" id="sidebar" aria-label="主导航">
+      <div class="sidebar-brand">
+        <span class="brand-mark" aria-hidden="true"><i data-lucide="scan-search" class="icon"></i></span>
+        <div class="sidebar-title">
+          <strong>瞭望与问数系统</strong>
+          <span>DATA OBSERVATORY · V0.1</span>
+        </div>
+      </div>
+
+      <nav class="sidebar-nav dynamic-nav" id="sidebarNav" aria-label="功能导航">
+        <div class="nav-loading">正在加载导航</div>
+      </nav>
+
+      <div class="sidebar-status" aria-label="权限服务状态">
+        <div class="sidebar-status-row"><span class="status-dot"></span><span>权限服务运行正常</span></div>
+        <p class="sidebar-status-note">角色权限与菜单实时生效</p>
+      </div>
+
+      <div class="sidebar-footer">
+        <div class="user-avatar" id="sidebarAvatar">A</div>
+        <div class="sidebar-user">
+          <strong id="sidebarUsername">admin</strong>
+          <span id="sidebarRole">系统管理员</span>
+        </div>
+        <button class="sidebar-logout" id="logoutButton" type="button" title="退出登录" aria-label="退出登录">
+          <i data-lucide="log-out" class="icon" aria-hidden="true"></i>
+        </button>
+      </div>
+    </aside>
+
+    <button class="sidebar-overlay" id="sidebarOverlay" type="button" aria-label="关闭导航"></button>
+
+    <main class="main-area" id="mainArea">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button class="icon-button mobile-menu" id="mobileMenu" type="button" aria-label="打开导航" aria-expanded="false" aria-controls="sidebar">
+            <i data-lucide="menu" class="icon icon-lg" aria-hidden="true"></i>
+          </button>
+          <div>
+            <h1 class="page-heading" id="pageHeading">系统管理</h1>
+            <p class="page-date" id="pageDescription">正在加载管理模块</p>
+          </div>
+        </div>
+        <div class="topbar-actions">
+          <button class="icon-button" id="refreshButton" type="button" title="刷新当前模块" aria-label="刷新当前模块">
+            <i data-lucide="refresh-cw" class="icon" aria-hidden="true"></i>
+          </button>
+          <a class="icon-button" href="/admin/advanced" title="打开智能运营管理台" aria-label="打开智能运营管理台">
+            <i data-lucide="sparkles" class="icon" aria-hidden="true"></i>
+          </a>
+          <a class="icon-button" href="/dashboard" title="返回运行总览" aria-label="返回运行总览">
+            <i data-lucide="layout-dashboard" class="icon" aria-hidden="true"></i>
+          </a>
+          <div class="user-avatar" id="topbarAvatar">A</div>
+        </div>
+      </header>
+
+      <div class="content admin-content">
+        <section class="admin-summary" id="adminSummary" aria-label="系统管理概况">
+          <div class="summary-item"><span>启用用户</span><strong id="summaryUsers">--</strong></div>
+          <div class="summary-item"><span>角色数量</span><strong id="summaryRoles">--</strong></div>
+          <div class="summary-item"><span>启用功能</span><strong id="summaryFunctions">--</strong></div>
+          <div class="summary-item"><span>菜单配置</span><strong id="summaryMenus">--</strong></div>
+          <div class="summary-item"><span>瞭源数量</span><strong id="summarySources">--</strong></div>
+          <div class="summary-item"><span>采集任务</span><strong id="summaryCollections">--</strong></div>
+          <div class="summary-item"><span>数据集</span><strong id="summaryDatasets">--</strong></div>
+          <div class="summary-item"><span>模型</span><strong id="summaryModels">--</strong></div>
+        </section>
+
+        <section class="panel admin-module-panel" id="moduleContent" aria-live="polite">
+          <div class="module-loading">
+            <i data-lucide="loader-circle" class="icon spin" aria-hidden="true"></i>
+            <span>正在加载管理数据</span>
+          </div>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <dialog class="app-dialog" id="entityDialog" aria-labelledby="entityDialogTitle">
+    <form method="dialog" class="dialog-shell" id="entityForm">
+      <header class="dialog-header">
+        <div>
+          <h2 id="entityDialogTitle">编辑信息</h2>
+          <p id="entityDialogDescription"></p>
+        </div>
+        <button class="dialog-close" type="button" data-close-dialog="entityDialog" aria-label="关闭">
+          <i data-lucide="x" class="icon" aria-hidden="true"></i>
+        </button>
+      </header>
+      <div class="dialog-body" id="entityDialogBody"></div>
+      <footer class="dialog-footer">
+        <button class="button button-secondary" type="button" data-close-dialog="entityDialog">取消</button>
+        <button class="button" id="entitySubmitButton" type="submit">
+          <i data-lucide="save" class="icon icon-sm" aria-hidden="true"></i>
+          <span>保存</span>
+        </button>
+      </footer>
+    </form>
+  </dialog>
+
+  <dialog class="app-dialog dialog-large" id="permissionDialog" aria-labelledby="permissionDialogTitle">
+    <div class="dialog-shell">
+      <header class="dialog-header">
+        <div>
+          <h2 id="permissionDialogTitle">绑定功能</h2>
+          <p>勾选该角色允许访问的功能，父级会随子级自动关联。</p>
+        </div>
+        <button class="dialog-close" type="button" data-close-dialog="permissionDialog" aria-label="关闭">
+          <i data-lucide="x" class="icon" aria-hidden="true"></i>
+        </button>
+      </header>
+      <div class="permission-tools" aria-label="功能树操作">
+        <button type="button" data-permission-action="select-all"><i data-lucide="list-checks" class="icon icon-sm"></i>全选</button>
+        <button type="button" data-permission-action="clear"><i data-lucide="list-x" class="icon icon-sm"></i>清空</button>
+        <button type="button" data-permission-action="expand"><i data-lucide="chevrons-down" class="icon icon-sm"></i>展开</button>
+        <button type="button" data-permission-action="collapse"><i data-lucide="chevrons-up" class="icon icon-sm"></i>收起</button>
+      </div>
+      <div class="dialog-body permission-tree" id="permissionTree"></div>
+      <footer class="dialog-footer">
+        <button class="button button-secondary" type="button" data-close-dialog="permissionDialog">取消</button>
+        <button class="button" id="permissionSaveButton" type="button">
+          <i data-lucide="save" class="icon icon-sm" aria-hidden="true"></i>
+          <span>保存权限</span>
+        </button>
+      </footer>
+    </div>
+  </dialog>
+
+  <dialog class="app-dialog detail-dialog" id="detailDialog" aria-labelledby="detailDialogTitle">
+    <div class="dialog-shell">
+      <header class="dialog-header">
+        <div>
+          <h2 id="detailDialogTitle">详情</h2>
+          <p id="detailDialogDescription"></p>
+        </div>
+        <button class="dialog-close" type="button" data-close-dialog="detailDialog" aria-label="关闭">
+          <i data-lucide="x" class="icon" aria-hidden="true"></i>
+        </button>
+      </header>
+      <div class="dialog-body detail-dialog-body" id="detailDialogBody"></div>
+      <footer class="dialog-footer detail-dialog-footer">
+        <div class="detail-dialog-actions" id="detailDialogActions"></div>
+        <button class="button button-secondary" type="button" data-close-dialog="detailDialog">关闭</button>
+      </footer>
+    </div>
+  </dialog>
+
+  <dialog class="app-dialog dialog-confirm" id="confirmDialog" aria-labelledby="confirmDialogTitle">
+    <div class="dialog-shell">
+      <div class="confirm-icon"><i data-lucide="triangle-alert" class="icon icon-lg" aria-hidden="true"></i></div>
+      <h2 id="confirmDialogTitle">确认操作</h2>
+      <p id="confirmDialogMessage"></p>
+      <footer class="dialog-footer">
+        <button class="button button-secondary" id="confirmCancelButton" type="button">取消</button>
+        <button class="button button-danger" id="confirmAcceptButton" type="button">确认</button>
+      </footer>
+    </div>
+  </dialog>
+
+  <div class="toast" id="toast" role="status" aria-live="polite">
+    <i data-lucide="circle-check" class="icon" id="toastIcon" aria-hidden="true"></i>
+    <span id="toastText"></span>
+  </div>
+
+  <script src="/vendor/lucide.js"></script>
+  <script src="/admin.js"></script>
+</body>
+</html>

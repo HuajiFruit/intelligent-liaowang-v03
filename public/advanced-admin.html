@@ -1,0 +1,223 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#071428">
+  <title>智能运营管理台 · 瞭望与问数系统</title>
+  <link rel="stylesheet" href="/advanced-admin.css">
+</head>
+<body class="advanced-admin-body">
+  <div class="admin-noise" aria-hidden="true"></div>
+  <div class="advanced-shell">
+    <aside class="advanced-sidebar" id="advancedSidebar" aria-label="智能运营管理导航">
+      <a class="advanced-brand" href="/dashboard" aria-label="返回运行总览">
+        <span class="brand-symbol"><i data-lucide="radar" aria-hidden="true"></i></span>
+        <span>
+          <strong>瞭望与问数</strong>
+          <small>INTELLIGENCE OPS</small>
+        </span>
+      </a>
+
+      <div class="workspace-label">智能运营管理</div>
+      <nav class="advanced-nav" id="advancedNav">
+        <button class="advanced-nav-item is-active" type="button" data-tab-target="models">
+          <i data-lucide="bot" aria-hidden="true"></i><span>模型引擎</span><em id="navModelsCount">–</em>
+        </button>
+        <button class="advanced-nav-item" type="button" data-tab-target="employees">
+          <i data-lucide="users-round" aria-hidden="true"></i><span>数字员工</span><em id="navEmployeesCount">–</em>
+        </button>
+        <button class="advanced-nav-item" type="button" data-tab-target="outlook">
+          <i data-lucide="radio-tower" aria-hidden="true"></i><span>瞭望采集</span><em id="navSourcesCount">–</em>
+        </button>
+        <button class="advanced-nav-item" type="button" data-tab-target="warehouse">
+          <i data-lucide="database" aria-hidden="true"></i><span>数据仓库</span><em id="navWarehouseCount">–</em>
+        </button>
+        <button class="advanced-nav-item" type="button" data-tab-target="deep">
+          <i data-lucide="scan-search" aria-hidden="true"></i><span>深度采集任务</span><em id="navTasksCount">–</em>
+        </button>
+      </nav>
+
+      <div class="sidebar-bottom">
+        <span class="service-status"><b></b> 服务连接正常</span>
+        <a class="sidebar-link" href="/dashboard"><i data-lucide="layout-dashboard" aria-hidden="true"></i>运行总览</a>
+      </div>
+    </aside>
+
+    <main class="advanced-main">
+      <header class="advanced-topbar">
+        <div class="topbar-copy">
+          <button class="mobile-nav-toggle" id="mobileNavToggle" type="button" aria-label="打开导航" aria-expanded="false">
+            <i data-lucide="menu" aria-hidden="true"></i>
+          </button>
+          <div>
+            <p class="eyebrow" id="pageEyebrow">智能运营管理</p>
+            <h1 id="pageTitle">模型引擎</h1>
+          </div>
+        </div>
+        <div class="topbar-actions">
+          <span class="last-sync" id="lastSync">等待加载</span>
+          <button class="icon-control" type="button" id="refreshAll" title="刷新当前数据" aria-label="刷新当前数据"><i data-lucide="refresh-cw" aria-hidden="true"></i></button>
+          <div class="screen-menu-wrap">
+            <button class="screen-menu-button" type="button" id="screenMenuButton" aria-haspopup="true" aria-expanded="false">
+              <i data-lucide="monitor-up" aria-hidden="true"></i><span>数据大屏</span><i data-lucide="chevron-down" class="icon-tiny" aria-hidden="true"></i>
+            </button>
+            <div class="screen-menu" id="screenMenu" hidden>
+              <a href="/big-screen.html" target="_blank"><i data-lucide="bar-chart-3" aria-hidden="true"></i>数智运行大屏</a>
+              <a href="/sentiment-screen.html" target="_blank"><i data-lucide="messages-square" aria-hidden="true"></i>舆情态势大屏</a>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <div class="advanced-content">
+        <section class="tab-panel is-active" data-tab-panel="models" aria-labelledby="modelsHeading">
+          <div class="panel-intro">
+            <div>
+              <p class="section-kicker">LLM CONTROL PLANE</p>
+              <h2 id="modelsHeading">大语言模型引擎</h2>
+              <p>配置模型服务、默认引擎与调用参数，并可直接进行连通性测试和流式对话。</p>
+            </div>
+            <div class="intro-actions">
+              <label class="search-field"><i data-lucide="search" aria-hidden="true"></i><input id="modelSearch" type="search" placeholder="搜索名称、模型或服务商"></label>
+              <button class="button button-primary" type="button" data-action="model-create"><i data-lucide="plus" aria-hidden="true"></i>新建模型</button>
+            </div>
+          </div>
+          <div class="metric-strip" id="modelMetrics" aria-label="模型统计"></div>
+          <div class="content-card">
+            <div class="card-toolbar">
+              <div class="toolbar-tabs" id="modelStatusFilter" aria-label="模型状态筛选">
+                <button type="button" class="filter-chip is-selected" data-value="">全部</button>
+                <button type="button" class="filter-chip" data-value="active">已启用</button>
+                <button type="button" class="filter-chip" data-value="disabled">已停用</button>
+              </div>
+              <div class="inline-actions">
+                <select class="filter-select" id="modelCategoryFilter" aria-label="模型分类筛选">
+                  <option value="">全部分类</option><option value="text">文本</option><option value="image">图像</option><option value="audio">音频</option><option value="video">视频</option><option value="multimodal">多模态</option><option value="embedding">嵌入</option>
+                </select>
+                <span class="result-note" id="modelResultNote"></span>
+              </div>
+            </div>
+            <div class="model-card-grid" id="modelsList" aria-live="polite"></div>
+            <div class="pagination" id="modelPagination"></div>
+          </div>
+        </section>
+
+        <section class="tab-panel" data-tab-panel="employees" aria-labelledby="employeesHeading" hidden>
+          <div class="panel-intro">
+            <div>
+              <p class="section-kicker">DIGITAL WORKFORCE</p>
+              <h2 id="employeesHeading">数字员工</h2>
+              <p>将模型、专属提示词与外部 API 封装为可测试、可调度的数字员工。</p>
+            </div>
+            <div class="intro-actions">
+              <label class="search-field"><i data-lucide="search" aria-hidden="true"></i><input id="employeeSearch" type="search" placeholder="搜索员工名称或职责"></label>
+              <button class="button button-primary" type="button" data-action="employee-create"><i data-lucide="user-plus" aria-hidden="true"></i>新建员工</button>
+            </div>
+          </div>
+          <div class="metric-strip" id="employeeMetrics" aria-label="员工统计"></div>
+          <div class="content-card">
+            <div class="card-toolbar">
+              <div class="toolbar-tabs" id="employeeTypeFilter" aria-label="员工类型筛选">
+                <button type="button" class="filter-chip is-selected" data-value="">全部</button>
+                <button type="button" class="filter-chip" data-value="llm">LLM 员工</button>
+                <button type="button" class="filter-chip" data-value="api">API 员工</button>
+              </div>
+              <span class="result-note" id="employeeResultNote"></span>
+            </div>
+            <div class="employee-card-grid" id="employeesList" aria-live="polite"></div>
+            <div class="pagination" id="employeePagination"></div>
+          </div>
+        </section>
+
+        <section class="tab-panel" data-tab-panel="outlook" aria-labelledby="outlookHeading" hidden>
+          <div class="panel-intro">
+            <div>
+              <p class="section-kicker">OUTLOOK COLLECTION</p>
+              <h2 id="outlookHeading">瞭望源与采集</h2>
+              <p>管理新闻与公开信息源，按关键词检索、采集并将选择结果存入数据仓库。</p>
+            </div>
+            <div class="intro-actions">
+              <button class="button button-secondary" type="button" data-action="outlook-reload"><i data-lucide="refresh-cw" aria-hidden="true"></i>刷新来源</button>
+              <button class="button button-primary" type="button" data-action="source-create"><i data-lucide="plus" aria-hidden="true"></i>新增瞭望源</button>
+            </div>
+          </div>
+          <div class="outlook-layout">
+            <div class="content-card source-card">
+              <div class="card-title-row"><div><h3>瞭望数据源</h3><p>选择本次采集要使用的有效来源。</p></div><span class="count-badge" id="sourceSelectedCount">0 已选</span></div>
+              <label class="search-field source-search"><i data-lucide="search" aria-hidden="true"></i><input id="sourceSearch" type="search" placeholder="搜索来源名称或说明" aria-label="搜索瞭望源"></label>
+              <div class="source-list" id="sourcesList" aria-live="polite"></div>
+              <div class="pagination" id="sourcePagination"></div>
+            </div>
+            <div class="content-card collect-card">
+              <div class="card-title-row"><div><h3>按主题采集</h3><p>检索结果默认不会保存；确认后可批量入仓。</p></div></div>
+              <form class="collect-form" id="outlookCollectForm">
+                <label>主题 / 关键词<input name="keyword" required maxlength="120" placeholder="例如：人工智能产业发展"></label>
+                <div class="two-field-row">
+                  <label>检索页数<select name="page"><option value="1">1 页</option><option value="2">2 页</option><option value="3">3 页</option></select></label>
+                  <label>结果上限<select name="limit"><option value="20">20 条</option><option value="50">50 条</option><option value="100">100 条</option></select></label>
+                </div>
+                <div class="form-actions"><button class="button button-primary" type="submit"><i data-lucide="search" aria-hidden="true"></i>检索并采集</button><button class="button button-secondary" type="button" id="clearOutlookResults">清空结果</button></div>
+              </form>
+            </div>
+          </div>
+          <div class="content-card collection-results-card">
+            <div class="card-title-row"><div><h3>采集结果</h3><p id="outlookResultStatus">选择来源并发起采集后，结果会在这里出现。</p></div><div class="inline-actions"><label class="select-all-control"><input type="checkbox" id="outlookSelectAll" aria-label="全选采集结果">全选本轮</label><span class="count-badge" id="outlookResultsSelected">0 已选</span><button class="button button-primary button-small" type="button" id="saveOutlookResults" disabled><i data-lucide="archive" aria-hidden="true"></i>保存到仓库</button></div></div>
+            <div id="outlookResults" class="collection-results" aria-live="polite"></div>
+            <div class="pagination" id="outlookPagination"></div>
+          </div>
+        </section>
+
+        <section class="tab-panel" data-tab-panel="warehouse" aria-labelledby="warehouseHeading" hidden>
+          <div class="panel-intro">
+            <div>
+              <p class="section-kicker">KNOWLEDGE WAREHOUSE</p>
+              <h2 id="warehouseHeading">数据仓库</h2>
+              <p>查看采集条目、阅读详情，并选择一项或多项启动 AI 深度采集。</p>
+            </div>
+            <div class="intro-actions">
+              <label class="search-field"><i data-lucide="search" aria-hidden="true"></i><input id="warehouseSearch" type="search" placeholder="搜索标题、来源或关键词"></label>
+              <button class="button button-secondary" type="button" data-action="warehouse-reload"><i data-lucide="refresh-cw" aria-hidden="true"></i>刷新</button>
+            </div>
+          </div>
+          <div class="metric-strip" id="warehouseMetrics" aria-label="仓库统计"></div>
+          <div class="content-card">
+            <div class="card-toolbar warehouse-toolbar"><div class="selection-copy" id="warehouseSelectionCopy">尚未选择条目</div><div class="inline-actions"><button class="button button-secondary button-small" type="button" id="warehouseSelectAll">全选当前页</button><button class="button button-primary button-small" type="button" id="warehouseBatchDeep" disabled><i data-lucide="scan-search" aria-hidden="true"></i>批量深度采集</button></div></div>
+            <div class="responsive-table-wrap"><table class="admin-table warehouse-table"><thead><tr><th class="check-column"><input id="warehouseSelectToggle" type="checkbox" aria-label="全选当前页"></th><th>条目</th><th>来源 / 关键词</th><th>采集时间</th><th>入库时间</th><th>深度状态</th><th class="action-column">操作</th></tr></thead><tbody id="warehouseList"></tbody></table></div>
+            <div class="pagination" id="warehousePagination"></div>
+          </div>
+        </section>
+
+        <section class="tab-panel" data-tab-panel="deep" aria-labelledby="deepHeading" hidden>
+          <div class="panel-intro">
+            <div>
+              <p class="section-kicker">DEEP COLLECTION PIPELINE</p>
+              <h2 id="deepHeading">深度采集任务</h2>
+              <p>监控正在运行和已完成的任务；支持轮询进度、SSE 实时流和结果回看。</p>
+            </div>
+            <div class="intro-actions"><button class="button button-secondary" type="button" data-action="deep-reload"><i data-lucide="refresh-cw" aria-hidden="true"></i>刷新任务</button></div>
+          </div>
+          <div class="deep-overview" id="deepOverview" aria-label="深度采集概览"></div>
+          <div class="content-card">
+            <div class="card-title-row"><div><h3>任务队列</h3><p>点击任务可查看结构化结果、执行日志与重新采集入口。</p></div><span class="result-note" id="deepResultNote"></span></div>
+            <div class="task-list" id="deepTaskList" aria-live="polite"></div>
+          </div>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <dialog class="advanced-dialog" id="advancedDialog" aria-labelledby="dialogTitle">
+    <div class="dialog-frame">
+      <header class="dialog-header"><div><p class="section-kicker" id="dialogKicker">编辑</p><h2 id="dialogTitle">管理信息</h2><p id="dialogDescription"></p></div><button class="icon-control" id="dialogClose" type="button" aria-label="关闭"><i data-lucide="x" aria-hidden="true"></i></button></header>
+      <div class="dialog-content" id="dialogContent"></div>
+    </div>
+  </dialog>
+
+  <div class="toast-region" id="toastRegion" aria-live="polite" aria-atomic="true"></div>
+  <div class="mobile-nav-overlay" id="mobileNavOverlay" hidden></div>
+
+  <script src="/vendor/lucide.js"></script>
+  <script src="/advanced-admin.js"></script>
+</body>
+</html>

@@ -1,0 +1,556 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#10211c">
+  <title>运行总览 - 瞭望与问数系统</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body class="dashboard-body">
+  <div class="app-shell">
+    <aside class="sidebar" id="sidebar" aria-label="主导航">
+      <div class="sidebar-brand">
+        <span class="brand-mark" aria-hidden="true"><i data-lucide="scan-search" class="icon"></i></span>
+        <div class="sidebar-title">
+          <strong>瞭望与问数系统</strong>
+          <span>DATA OBSERVATORY · V0.1</span>
+        </div>
+      </div>
+
+      <nav class="sidebar-nav dynamic-nav" id="sidebarNav" aria-label="功能导航">
+        <div class="nav-loading">正在加载导航</div>
+      </nav>
+
+      <div class="sidebar-status" aria-label="服务状态">
+        <div class="sidebar-status-row"><span class="status-dot"></span><span>观测服务运行正常</span></div>
+        <p class="sidebar-status-note">18 个数据源持续接入</p>
+      </div>
+
+      <div class="sidebar-footer">
+        <div class="user-avatar" id="sidebarAvatar">A</div>
+        <div class="sidebar-user">
+          <strong id="sidebarUsername">admin</strong>
+          <span id="sidebarRole">系统管理员</span>
+        </div>
+        <button class="sidebar-logout" id="logoutButton" type="button" title="退出登录" aria-label="退出登录">
+          <i data-lucide="log-out" class="icon" aria-hidden="true"></i>
+        </button>
+      </div>
+    </aside>
+
+    <button class="sidebar-overlay" id="sidebarOverlay" type="button" aria-label="关闭导航"></button>
+
+    <main class="main-area" id="mainArea">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button class="icon-button mobile-menu" id="mobileMenu" type="button" aria-label="打开导航" aria-expanded="false" aria-controls="sidebar">
+            <i data-lucide="menu" class="icon icon-lg" aria-hidden="true"></i>
+          </button>
+          <div>
+            <h1 class="page-heading">运行总览</h1>
+            <p class="page-date" id="pageDate">数据正在更新</p>
+          </div>
+        </div>
+        <div class="topbar-actions">
+          <div class="sync-state"><span class="status-dot"></span><span id="syncTime">刚刚同步</span></div>
+          <a class="icon-button" href="/chat" title="打开智能问数" aria-label="打开智能问数">
+            <i data-lucide="message-square-text" class="icon" aria-hidden="true"></i>
+          </a>
+          <button class="icon-button" id="notificationButton" type="button" title="查看通知" aria-label="查看通知">
+            <i data-lucide="bell" class="icon" aria-hidden="true"></i>
+          </button>
+          <div class="user-avatar" id="topbarAvatar">A</div>
+        </div>
+      </header>
+
+      <div class="content">
+        <section class="panel ask-panel section-anchor" id="quickAsk" aria-labelledby="askTitle">
+          <div class="ask-heading">
+            <span class="ask-icon" aria-hidden="true"><i data-lucide="sparkles" class="icon icon-lg"></i></span>
+            <div>
+              <h2 class="ask-title" id="askTitle">智能问数</h2>
+              <p class="ask-copy">连接当前工作台的实时指标</p>
+            </div>
+          </div>
+          <form class="ask-form" id="askForm">
+            <label class="sr-only" for="askInput">输入数据问题</label>
+            <input class="ask-input" id="askInput" type="text" placeholder="例如：今天的数据源运行情况如何？" autocomplete="off" required>
+            <button class="button" type="submit">
+              <span>开始问数</span>
+              <i data-lucide="send" class="icon icon-sm" aria-hidden="true"></i>
+            </button>
+            <div class="ask-answer" id="askAnswer" aria-live="polite"></div>
+          </form>
+        </section>
+
+        <section class="metrics-grid section-anchor" id="overview" aria-label="关键运行指标">
+          <div class="panel metric-card">
+            <div class="metric-head">
+              <span class="metric-icon"><i data-lucide="loader-circle" class="icon" aria-hidden="true"></i></span>
+            </div>
+            <div class="metric-value">--</div>
+            <div class="metric-label-row"><span class="metric-label">正在载入指标</span></div>
+          </div>
+        </section>
+
+        <section class="dashboard-grid">
+          <article class="panel chart-panel section-anchor" id="watchtower" aria-labelledby="trendTitle">
+            <div class="panel-heading">
+              <div>
+                <h2 class="panel-title" id="trendTitle">问数趋势</h2>
+                <p class="panel-subtitle">请求量与成功回答量变化</p>
+              </div>
+              <div class="range-control" aria-label="趋势时间范围">
+                <button class="range-option active" type="button" data-range="week">7天</button>
+                <button class="range-option" type="button" data-range="month">30天</button>
+              </div>
+            </div>
+            <div class="chart-wrap"><canvas id="trendChart" aria-label="问数趋势折线图"></canvas></div>
+          </article>
+
+          <article class="panel health-panel section-anchor" id="sources" aria-labelledby="healthTitle">
+            <div class="panel-heading">
+              <div>
+                <h2 class="panel-title" id="healthTitle">数据源健康度</h2>
+                <p class="panel-subtitle">最近一次巡检结果</p>
+              </div>
+              <span class="eyebrow" id="healthRate">--</span>
+            </div>
+            <div class="health-content">
+              <div class="donut-wrap">
+                <canvas id="healthChart" aria-label="数据源健康度环形图"></canvas>
+                <div class="donut-center"><strong id="healthySources">--</strong><span>运行正常</span></div>
+              </div>
+              <div class="source-list" id="sourceList"></div>
+            </div>
+          </article>
+        </section>
+
+        <section class="lower-grid">
+          <article class="panel table-panel" aria-labelledby="queriesTitle">
+            <div class="panel-heading">
+              <div>
+                <h2 class="panel-title" id="queriesTitle">最近问数</h2>
+                <p class="panel-subtitle">当前用户可见的最新查询记录</p>
+              </div>
+              <a class="table-heading-action" href="#quickAsk">发起问数<i data-lucide="arrow-up-right" class="icon icon-sm" aria-hidden="true"></i></a>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th scope="col">问数内容</th>
+                    <th scope="col">发起人</th>
+                    <th scope="col">数据域</th>
+                    <th scope="col">状态</th>
+                    <th scope="col">耗时</th>
+                    <th scope="col">时间</th>
+                  </tr>
+                </thead>
+                <tbody id="queriesTableBody">
+                  <tr><td colspan="6" class="empty-state">正在加载问数记录</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </article>
+
+          <article class="panel insights-panel" aria-labelledby="insightsTitle">
+            <div class="panel-heading">
+              <div>
+                <h2 class="panel-title" id="insightsTitle">实时瞭望</h2>
+                <p class="panel-subtitle">系统捕捉到的异常与变化</p>
+              </div>
+              <i data-lucide="activity" class="icon" aria-hidden="true"></i>
+            </div>
+            <div class="insights-list" id="insightsList"></div>
+          </article>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite">
+    <i data-lucide="circle-check" class="icon" aria-hidden="true"></i>
+    <span id="toastText"></span>
+  </div>
+
+  <script src="/vendor/lucide.js"></script>
+  <script src="/vendor/chart.js"></script>
+  <script>
+    const statusMap = {
+      completed: { label: '已完成', className: '' },
+      reviewing: { label: '生成中', className: 'reviewing' },
+      failed: { label: '失败', className: 'failed' }
+    };
+    const insightIconMap = { success: 'circle-check', warning: 'triangle-alert', info: 'info' };
+    const colorClassMap = { green: '', blue: 'blue', amber: 'amber', red: 'red' };
+    let dashboardData = null;
+    let trendChart = null;
+    let healthChart = null;
+    let toastTimer = null;
+    let csrfToken = '';
+
+    lucide.createIcons();
+
+    function iconElement(name, className = 'icon') {
+      const icon = document.createElement('i');
+      icon.setAttribute('data-lucide', name);
+      icon.className = className;
+      icon.setAttribute('aria-hidden', 'true');
+      return icon;
+    }
+
+    function renderSidebarNavigation(items) {
+      const nav = document.getElementById('sidebarNav');
+      nav.replaceChildren();
+      const groups = [
+        { key: 'workspace', label: '数据工作台' },
+        { key: 'management', label: '系统管理' }
+      ];
+
+      groups.forEach((group) => {
+        const groupItems = items.filter((item) => item.group === group.key);
+        if (!groupItems.length) return;
+        const label = document.createElement('span');
+        label.className = 'nav-label';
+        label.textContent = group.label;
+        nav.appendChild(label);
+
+        groupItems.forEach((item) => {
+          const link = document.createElement('a');
+          link.className = 'nav-link';
+          link.href = item.route;
+          const targetUrl = new URL(item.route, window.location.origin);
+          if (targetUrl.pathname === '/dashboard' && (targetUrl.hash === window.location.hash || (!window.location.hash && targetUrl.hash === '#overview'))) {
+            link.classList.add('current');
+          }
+          link.appendChild(iconElement(item.icon || 'circle'));
+          const text = document.createElement('span');
+          text.textContent = item.name;
+          link.appendChild(text);
+          link.addEventListener('click', () => {
+            if (targetUrl.pathname === '/dashboard') {
+              nav.querySelectorAll('.nav-link').forEach((entry) => entry.classList.remove('current'));
+              link.classList.add('current');
+            }
+            setSidebar(false);
+          });
+          nav.appendChild(link);
+        });
+      });
+      lucide.createIcons();
+    }
+
+    function formatPageDate() {
+      const now = new Date();
+      const dateText = now.toLocaleDateString('zh-CN', {
+        year: 'numeric', month: 'long', day: 'numeric', weekday: 'long'
+      });
+      document.getElementById('pageDate').textContent = dateText + ' · 数据持续更新';
+      document.getElementById('syncTime').textContent = now.toLocaleTimeString('zh-CN', {
+        hour: '2-digit', minute: '2-digit'
+      }) + ' 同步';
+    }
+
+    function renderMetrics(metrics) {
+      const grid = document.getElementById('overview');
+      grid.replaceChildren();
+
+      metrics.forEach((metric) => {
+        const card = document.createElement('article');
+        card.className = 'panel metric-card';
+
+        const head = document.createElement('div');
+        head.className = 'metric-head';
+        const iconWrap = document.createElement('span');
+        iconWrap.className = 'metric-icon ' + (colorClassMap[metric.tone] || '');
+        iconWrap.appendChild(iconElement(metric.icon));
+        const change = document.createElement('span');
+        change.className = 'metric-change';
+        change.appendChild(iconElement('trending-up', 'icon icon-sm'));
+        change.append(document.createTextNode(metric.change));
+        head.append(iconWrap, change);
+
+        const value = document.createElement('div');
+        value.className = 'metric-value';
+        value.textContent = metric.displayValue;
+        const labelRow = document.createElement('div');
+        labelRow.className = 'metric-label-row';
+        const label = document.createElement('span');
+        label.className = 'metric-label';
+        label.textContent = metric.label;
+        const meta = document.createElement('span');
+        meta.className = 'metric-meta';
+        meta.textContent = metric.meta;
+        labelRow.append(label, meta);
+        card.append(head, value, labelRow);
+        grid.appendChild(card);
+      });
+    }
+
+    function createTrendChart(trend) {
+      const context = document.getElementById('trendChart');
+      if (trendChart) trendChart.destroy();
+      trendChart = new Chart(context, {
+        type: 'line',
+        data: {
+          labels: trend.labels,
+          datasets: [
+            {
+              label: '问数请求',
+              data: trend.requests,
+              borderColor: '#3579b8',
+              backgroundColor: 'rgba(53, 121, 184, 0.09)',
+              borderWidth: 2,
+              pointRadius: 3,
+              pointHoverRadius: 5,
+              pointBackgroundColor: '#ffffff',
+              pointBorderWidth: 2,
+              fill: true,
+              tension: 0.35
+            },
+            {
+              label: '成功回答',
+              data: trend.answers,
+              borderColor: '#1f7359',
+              backgroundColor: 'transparent',
+              borderWidth: 2,
+              pointRadius: 3,
+              pointHoverRadius: 5,
+              pointBackgroundColor: '#ffffff',
+              pointBorderWidth: 2,
+              tension: 0.35
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          interaction: { mode: 'index', intersect: false },
+          plugins: {
+            legend: {
+              position: 'bottom',
+              align: 'start',
+              labels: { usePointStyle: true, pointStyle: 'circle', boxWidth: 7, color: '#5e756e', font: { size: 11 }, padding: 18 }
+            },
+            tooltip: { backgroundColor: '#10211c', padding: 10, titleFont: { size: 11 }, bodyFont: { size: 11 }, cornerRadius: 6 }
+          },
+          scales: {
+            x: { grid: { display: false }, ticks: { color: '#7d918b', font: { size: 10 } }, border: { display: false } },
+            y: { beginAtZero: true, grid: { color: '#e8eeeb' }, ticks: { color: '#7d918b', font: { size: 10 }, precision: 0 }, border: { display: false } }
+          }
+        }
+      });
+    }
+
+    function renderHealth(health) {
+      document.getElementById('healthySources').textContent = health.healthy + '/' + health.total;
+      document.getElementById('healthRate').textContent = health.rate + '% 健康';
+
+      const context = document.getElementById('healthChart');
+      if (healthChart) healthChart.destroy();
+      healthChart = new Chart(context, {
+        type: 'doughnut',
+        data: {
+          labels: ['正常', '需关注', '异常'],
+          datasets: [{
+            data: [health.healthy, health.warning, health.error],
+            backgroundColor: ['#1f7359', '#d69528', '#bd4d55'],
+            borderColor: '#ffffff',
+            borderWidth: 3,
+            hoverOffset: 2
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          cutout: '74%',
+          plugins: { legend: { display: false }, tooltip: { backgroundColor: '#10211c', cornerRadius: 6 } }
+        }
+      });
+
+      const list = document.getElementById('sourceList');
+      list.replaceChildren();
+      health.sources.forEach((source) => {
+        const row = document.createElement('div');
+        row.className = 'source-item';
+        const dot = document.createElement('span');
+        dot.className = 'status-dot ' + (source.status === 'warning' ? 'warning' : '');
+        const name = document.createElement('strong');
+        name.textContent = source.name;
+        const latency = document.createElement('span');
+        latency.textContent = source.latency;
+        row.append(dot, name, latency);
+        list.appendChild(row);
+      });
+    }
+
+    function renderQueries(queries) {
+      const tbody = document.getElementById('queriesTableBody');
+      tbody.replaceChildren();
+
+      queries.forEach((query) => {
+        const row = document.createElement('tr');
+        const questionCell = document.createElement('td');
+        questionCell.className = 'query-cell';
+        const question = document.createElement('span');
+        question.textContent = query.question;
+        question.title = query.question;
+        questionCell.appendChild(question);
+
+        const ownerCell = document.createElement('td');
+        ownerCell.textContent = query.owner;
+        const datasetCell = document.createElement('td');
+        const dataset = document.createElement('span');
+        dataset.className = 'dataset-tag';
+        dataset.textContent = query.dataset;
+        datasetCell.appendChild(dataset);
+        const statusCell = document.createElement('td');
+        const status = statusMap[query.status] || { label: query.status, className: '' };
+        const statusBadge = document.createElement('span');
+        statusBadge.className = 'status-badge ' + status.className;
+        statusBadge.textContent = status.label;
+        statusCell.appendChild(statusBadge);
+        const durationCell = document.createElement('td');
+        durationCell.textContent = query.duration;
+        const timeCell = document.createElement('td');
+        timeCell.textContent = query.time;
+
+        row.append(questionCell, ownerCell, datasetCell, statusCell, durationCell, timeCell);
+        tbody.appendChild(row);
+      });
+    }
+
+    function renderInsights(insights) {
+      const list = document.getElementById('insightsList');
+      list.replaceChildren();
+      insights.forEach((insight) => {
+        const item = document.createElement('div');
+        item.className = 'insight-item';
+        const iconWrap = document.createElement('span');
+        iconWrap.className = 'insight-icon ' + (insight.type === 'success' ? '' : insight.type);
+        iconWrap.appendChild(iconElement(insightIconMap[insight.type] || 'info'));
+        const content = document.createElement('div');
+        const title = document.createElement('div');
+        title.className = 'insight-title';
+        title.textContent = insight.title;
+        const meta = document.createElement('div');
+        meta.className = 'insight-meta';
+        meta.textContent = insight.meta;
+        content.append(title, meta);
+        item.append(iconWrap, content);
+        list.appendChild(item);
+      });
+    }
+
+    function showToast(message) {
+      const toast = document.getElementById('toast');
+      document.getElementById('toastText').textContent = message;
+      toast.classList.add('visible');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => toast.classList.remove('visible'), 2600);
+    }
+
+    function answerQuestion(question) {
+      const normalized = question.toLowerCase();
+      if (normalized.includes('数据源') || normalized.includes('健康')) {
+        return '当前共接入 18 个数据源，其中 17 个运行正常，区域经营库同步延迟偏高，系统正在持续观测。';
+      }
+      if (normalized.includes('准确') || normalized.includes('成功')) {
+        return '近 30 天问数成功率为 96.8%，较上一周期提升 1.4 个百分点。';
+      }
+      if (normalized.includes('预警') || normalized.includes('异常')) {
+        return '当前有 3 项待关注信息，其中 1 项为数据同步延迟，暂无阻断性异常。';
+      }
+      return '今日已处理 326 次问数请求，成功回答 316 次，较昨日增长 18.6%。当前运行状态稳定。';
+    }
+
+    async function loadDashboard() {
+      try {
+        const [userResponse, statsResponse, navigationResponse, csrfResponse] = await Promise.all([
+          fetch('/api/user'),
+          fetch('/api/stats'),
+          fetch('/api/navigation'),
+          fetch('/api/csrf')
+        ]);
+        const user = await userResponse.json();
+
+        if (!user.loggedIn || statsResponse.status === 401) {
+          window.location.href = '/login';
+          return;
+        }
+        if (!statsResponse.ok) throw new Error('数据加载失败');
+
+        dashboardData = await statsResponse.json();
+        const navigation = await navigationResponse.json();
+        const csrf = await csrfResponse.json();
+        csrfToken = csrf.token;
+        const username = user.username || 'admin';
+        const initial = username.charAt(0).toUpperCase();
+        document.getElementById('sidebarUsername').textContent = username;
+        document.getElementById('sidebarRole').textContent = user.roleName || '普通用户';
+        document.getElementById('sidebarAvatar').textContent = initial;
+        document.getElementById('topbarAvatar').textContent = initial;
+        renderSidebarNavigation(navigation.items || []);
+
+        renderMetrics(dashboardData.metrics);
+        createTrendChart(dashboardData.trends.week);
+        renderHealth(dashboardData.sourceHealth);
+        renderQueries(dashboardData.recentQueries);
+        renderInsights(dashboardData.insights);
+        lucide.createIcons();
+      } catch (error) {
+        showToast('运行数据加载失败，请稍后刷新');
+      }
+    }
+
+    function setSidebar(open) {
+      const sidebar = document.getElementById('sidebar');
+      const overlay = document.getElementById('sidebarOverlay');
+      const trigger = document.getElementById('mobileMenu');
+      sidebar.classList.toggle('open', open);
+      overlay.classList.toggle('visible', open);
+      trigger.setAttribute('aria-expanded', String(open));
+    }
+
+    document.getElementById('mobileMenu').addEventListener('click', () => setSidebar(true));
+    document.getElementById('sidebarOverlay').addEventListener('click', () => setSidebar(false));
+    document.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape') setSidebar(false);
+    });
+
+    document.querySelectorAll('.range-option').forEach((button) => {
+      button.addEventListener('click', () => {
+        if (!dashboardData) return;
+        document.querySelectorAll('.range-option').forEach((item) => item.classList.remove('active'));
+        button.classList.add('active');
+        createTrendChart(dashboardData.trends[button.dataset.range]);
+      });
+    });
+
+    document.getElementById('askForm').addEventListener('submit', (event) => {
+      event.preventDefault();
+      const input = document.getElementById('askInput');
+      const answer = document.getElementById('askAnswer');
+      answer.textContent = answerQuestion(input.value.trim());
+      answer.classList.add('visible');
+    });
+
+    document.getElementById('notificationButton').addEventListener('click', () => {
+      showToast('当前有 3 项瞭望信息，其中 1 项需要关注');
+    });
+
+    document.getElementById('logoutButton').addEventListener('click', async () => {
+      await fetch('/api/logout', {
+        method: 'POST',
+        headers: { 'x-csrf-token': csrfToken }
+      });
+      window.location.href = '/login';
+    });
+
+    formatPageDate();
+    loadDashboard();
+  </script>
+</body>
+</html>

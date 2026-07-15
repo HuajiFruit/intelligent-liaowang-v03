@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#10211c">
+  <title>登录 - 瞭望与问数系统</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body class="login-page">
+  <main class="login-layout">
+    <section class="login-story" aria-labelledby="productTitle">
+      <div class="brand-lockup">
+        <span class="brand-mark" aria-hidden="true"><i data-lucide="scan-search" class="icon"></i></span>
+        <span class="brand-name">瞭望与问数系统</span>
+        <span class="brand-version">V0.1</span>
+      </div>
+
+      <div class="story-content">
+        <div class="story-kicker"><span class="status-dot"></span>数据观测服务运行中</div>
+        <h1 class="story-title" id="productTitle">看清变化，<br>问出答案。</h1>
+        <p class="story-copy">让分散的数据汇入同一视野，让每一次提问都落到清晰、可信的业务答案。</p>
+
+        <div class="signal-board" aria-label="今日问数趋势概览">
+          <div class="signal-head">
+            <span class="signal-title">今日数据简报</span>
+            <span class="signal-live"><span class="status-dot"></span>实时更新</span>
+          </div>
+          <div class="signal-grid">
+            <div>
+              <div class="signal-number">326</div>
+              <div class="signal-label">今日问数请求</div>
+            </div>
+            <div class="signal-bars" aria-hidden="true">
+              <span style="--bar-height: 28%"></span>
+              <span style="--bar-height: 42%"></span>
+              <span style="--bar-height: 37%"></span>
+              <span style="--bar-height: 58%"></span>
+              <span style="--bar-height: 51%"></span>
+              <span style="--bar-height: 76%"></span>
+              <span style="--bar-height: 68%"></span>
+              <span style="--bar-height: 88%"></span>
+              <span style="--bar-height: 79%"></span>
+              <span style="--bar-height: 100%"></span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <p class="story-foot">MINGYUAN LAKE DATA LAB · 2026</p>
+    </section>
+
+    <section class="login-form-side" aria-labelledby="loginTitle">
+      <div class="login-box">
+        <div class="brand-lockup mobile-brand">
+          <span class="brand-mark" aria-hidden="true"><i data-lucide="scan-search" class="icon"></i></span>
+          <span class="brand-name">瞭望与问数系统</span>
+          <span class="brand-version">V0.1</span>
+        </div>
+
+        <h2 class="login-heading" id="loginTitle">欢迎回来</h2>
+        <p class="login-subtitle">登录后进入数据运行总览。</p>
+
+        <div class="auth-error" id="authError" role="alert">
+          <i data-lucide="circle-alert" class="icon icon-sm" aria-hidden="true"></i>
+          <span id="authErrorText"></span>
+        </div>
+
+        <form class="auth-form" id="authForm">
+          <div class="field-group">
+            <label for="usernameField">用户名</label>
+            <div class="input-shell">
+              <span class="input-leading" aria-hidden="true"><i data-lucide="user-round" class="icon"></i></span>
+              <input class="text-input" type="text" id="usernameField" name="username" placeholder="请输入用户名" autocomplete="username" required>
+            </div>
+          </div>
+
+          <div class="field-group">
+            <label for="passwordField">密码</label>
+            <div class="input-shell">
+              <span class="input-leading" aria-hidden="true"><i data-lucide="lock-keyhole" class="icon"></i></span>
+              <input class="text-input" type="password" id="passwordField" name="password" placeholder="请输入密码" autocomplete="current-password" required>
+              <button class="password-toggle" id="passwordToggle" type="button" aria-label="显示密码" aria-pressed="false">
+                <i data-lucide="eye" class="icon" aria-hidden="true"></i>
+              </button>
+            </div>
+          </div>
+
+          <button class="button login-submit" id="loginButton" type="submit">
+            <span id="loginButtonText">进入系统</span>
+            <i data-lucide="arrow-right" class="icon" aria-hidden="true"></i>
+          </button>
+        </form>
+
+        <div class="demo-account">
+          <span>演示账号</span>
+          <span class="demo-credential">admin / admin123</span>
+        </div>
+        <p class="login-register-link">还没有账号？<a href="/register">注册新账号</a></p>
+      </div>
+    </section>
+  </main>
+
+  <script src="/vendor/lucide.js"></script>
+  <script>
+    const authForm = document.getElementById('authForm');
+    const authError = document.getElementById('authError');
+    const authErrorText = document.getElementById('authErrorText');
+    const loginButton = document.getElementById('loginButton');
+    const loginButtonText = document.getElementById('loginButtonText');
+    const passwordField = document.getElementById('passwordField');
+    const passwordToggle = document.getElementById('passwordToggle');
+    const csrfPromise = fetch('/api/csrf').then((response) => response.json());
+
+    lucide.createIcons();
+
+    passwordToggle.addEventListener('click', () => {
+      const shouldShow = passwordField.type === 'password';
+      passwordField.type = shouldShow ? 'text' : 'password';
+      passwordToggle.setAttribute('aria-label', shouldShow ? '隐藏密码' : '显示密码');
+      passwordToggle.setAttribute('aria-pressed', String(shouldShow));
+      passwordToggle.innerHTML = '<i data-lucide="' + (shouldShow ? 'eye-off' : 'eye') + '" class="icon" aria-hidden="true"></i>';
+      lucide.createIcons();
+    });
+
+    authForm.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      authError.classList.remove('visible');
+      loginButton.disabled = true;
+      loginButtonText.textContent = '正在验证';
+
+      const username = document.getElementById('usernameField').value.trim();
+      const password = passwordField.value;
+
+      try {
+        const csrf = await csrfPromise;
+        const response = await fetch('/api/login', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'x-csrf-token': csrf.token
+          },
+          body: JSON.stringify({ username, password })
+        });
+        const data = await response.json();
+
+        if (!response.ok || !data.success) {
+          throw new Error(data.message || '登录失败');
+        }
+
+        window.location.href = '/chat';
+      } catch (error) {
+        authErrorText.textContent = error.message === 'Failed to fetch' ? '服务暂时不可用，请稍后重试' : error.message;
+        authError.classList.add('visible');
+        loginButton.disabled = false;
+        loginButtonText.textContent = '进入系统';
+      }
+    });
+  </script>
+</body>
+</html>

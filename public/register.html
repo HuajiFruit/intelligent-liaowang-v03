@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#176b55">
+  <title>注册 · 瞭望与问数系统</title>
+  <link rel="stylesheet" href="/chat.css">
+</head>
+<body class="auth-page">
+  <main class="auth-card" aria-labelledby="registerTitle">
+    <header class="auth-card-head">
+      <span class="auth-logo" aria-hidden="true"><i data-lucide="radar"></i></span>
+      <h1 id="registerTitle">创建您的账号</h1>
+      <p>瞭望与问数系统 · DataFinder Agent OS</p>
+    </header>
+
+    <div class="auth-notice" id="registerNotice" role="alert" hidden>
+      <i data-lucide="circle-alert" aria-hidden="true"></i><span id="registerNoticeText"></span>
+    </div>
+
+    <form class="auth-form" id="registerForm" novalidate>
+      <div class="auth-field">
+        <label for="registerUsername">用户名</label>
+        <div class="auth-input"><i data-lucide="user" aria-hidden="true"></i><input id="registerUsername" name="username" type="text" minlength="2" maxlength="50" autocomplete="username" placeholder="2–50 位字母、数字或汉字" required></div>
+      </div>
+      <div class="auth-field">
+        <label for="registerPassword">设置密码</label>
+        <div class="auth-input"><i data-lucide="lock-keyhole" aria-hidden="true"></i><input id="registerPassword" name="password" type="password" minlength="6" maxlength="128" autocomplete="new-password" placeholder="至少 6 位" required></div>
+      </div>
+      <div class="auth-field">
+        <label for="registerConfirmPassword">确认密码</label>
+        <div class="auth-input"><i data-lucide="shield-check" aria-hidden="true"></i><input id="registerConfirmPassword" name="confirmPassword" type="password" minlength="6" maxlength="128" autocomplete="new-password" placeholder="再次输入密码" required></div>
+      </div>
+      <div class="auth-help"><i data-lucide="info" aria-hidden="true"></i><span>注册后将自动获得普通用户角色；管理员可在后台为您调整权限。</span></div>
+      <button class="auth-submit" id="registerSubmit" type="submit">注册并进入系统</button>
+    </form>
+
+    <footer class="auth-card-foot">已有账号？<a href="/login">立即登录</a><div class="auth-copyright">© 2026 DataFinder Agent OS · 政务智能瞭望与问数系统</div></footer>
+  </main>
+
+  <script src="/vendor/lucide.js"></script>
+  <script>
+    (() => {
+      'use strict';
+      const form = document.getElementById('registerForm');
+      const username = document.getElementById('registerUsername');
+      const password = document.getElementById('registerPassword');
+      const confirmPassword = document.getElementById('registerConfirmPassword');
+      const submit = document.getElementById('registerSubmit');
+      const notice = document.getElementById('registerNotice');
+      const noticeText = document.getElementById('registerNoticeText');
+      let csrfToken = '';
+
+      function refreshIcons() {
+        if (window.lucide) window.lucide.createIcons({ attrs: { 'stroke-width': 1.8 } });
+      }
+      function messageOf(data, fallback) { return data && (data.message || data.msg || data.error || data.detail) || fallback; }
+      function showNotice(message, success) {
+        notice.classList.toggle('success', Boolean(success));
+        noticeText.textContent = message;
+        notice.hidden = false;
+        refreshIcons();
+      }
+      async function fetchCsrf(force) {
+        if (csrfToken && !force) return csrfToken;
+        const response = await fetch('/api/csrf', { credentials: 'same-origin' });
+        const data = await response.json();
+        csrfToken = data.token || data.csrfToken || (data.data && (data.data.token || data.data.csrfToken)) || '';
+        return csrfToken;
+      }
+      async function register() {
+        const user = username.value.trim();
+        const pass = password.value;
+        const confirm = confirmPassword.value;
+        if (user.length < 2) return showNotice('用户名至少需要 2 个字符。');
+        if (pass.length < 6) return showNotice('密码至少需要 6 位。');
+        if (pass !== confirm) return showNotice('两次输入的密码不一致。');
+        submit.disabled = true;
+        submit.textContent = '正在创建账号…';
+        try {
+          await fetchCsrf();
+          let response = await fetch('/api/register', {
+            method: 'POST', credentials: 'same-origin',
+            headers: { 'Content-Type': 'application/json', 'x-csrf-token': csrfToken },
+            body: JSON.stringify({ username: user, password: pass, confirmPassword: confirm, confirm_password: confirm })
+          });
+          if (response.status === 403) {
+            await fetchCsrf(true);
+            response = await fetch('/api/register', {
+              method: 'POST', credentials: 'same-origin',
+              headers: { 'Content-Type': 'application/json', 'x-csrf-token': csrfToken },
+              body: JSON.stringify({ username: user, password: pass, confirmPassword: confirm, confirm_password: confirm })
+            });
+          }
+          const raw = await response.text();
+          let data = {};
+          try { data = raw ? JSON.parse(raw) : {}; } catch (_) { data = { message: raw }; }
+          if (!response.ok || data.success === false || data.code === 1) throw new Error(messageOf(data, '注册失败，请稍后再试。'));
+          showNotice(messageOf(data, '注册成功，即将前往登录页。'), true);
+          submit.textContent = '注册成功';
+          window.setTimeout(() => window.location.assign('/login'), 900);
+        } catch (error) {
+          showNotice(error.message || '注册失败，请稍后再试。');
+          submit.disabled = false;
+          submit.textContent = '注册并进入系统';
+        }
+      }
+      form.addEventListener('submit', (event) => { event.preventDefault(); register(); });
+      refreshIcons();
+      fetchCsrf().catch(() => showNotice('安全校验初始化失败，请刷新页面后重试。'));
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>历史记录 · 瞭望与问数系统</title>
+  <link rel="stylesheet" href="/chat.css">
+</head>
+<body class="content-page">
+  <header class="content-topbar">
+    <a class="content-brand" href="/chat"><span class="content-brand-mark"><i data-lucide="radar"></i></span><span>瞭望与问数系统</span></a>
+    <nav class="content-nav" aria-label="用户功能"><a href="/chat"><i data-lucide="message-square"></i><span>智能问数</span></a><a href="/employee"><i data-lucide="bot"></i><span>数字员工</span></a><a href="/history" class="active"><i data-lucide="history"></i><span>历史记录</span></a><a href="/report"><i data-lucide="chart-no-axes-combined"></i><span>数据报告</span></a></nav>
+  </header>
+  <main class="content-container">
+    <section class="page-heading-row">
+      <div><p class="page-kicker">CONVERSATION ARCHIVE</p><h1>历史记录</h1><p>检索已保存的对话，随时回到上下文继续提问。</p></div>
+      <a class="page-action" href="/chat"><i data-lucide="square-pen"></i><span>发起对话</span></a>
+    </section>
+    <div class="history-toolbar"><label class="history-search"><i data-lucide="search"></i><input id="historySearch" type="search" autocomplete="off" placeholder="搜索对话标题…"></label><button class="page-action" id="historyRefresh" type="button" title="刷新记录"><i data-lucide="refresh-cw"></i><span>刷新</span></button></div>
+    <section class="surface-card" id="historySurface" aria-live="polite"><div class="empty-page-state"><i data-lucide="loader-circle"></i><p>正在读取历史记录…</p></div></section>
+  </main>
+  <script src="/vendor/lucide.js"></script>
+  <script>
+    (() => {
+      'use strict';
+      const surface = document.getElementById('historySurface');
+      const search = document.getElementById('historySearch');
+      const refresh = document.getElementById('historyRefresh');
+      let conversations = [];
+      let employeeNames = new Map();
+      const icon = (name) => { const node = document.createElement('i'); node.setAttribute('data-lucide', name); return node; };
+      const refreshIcons = () => window.lucide && window.lucide.createIcons({ attrs: { 'stroke-width': 1.8 } });
+      const pick = (entry, ...keys) => keys.map((key) => entry && entry[key]).find((value) => value !== undefined && value !== null);
+      const rowsOf = (payload) => Array.isArray(payload) ? payload : Array.isArray(payload && payload.data) ? payload.data : Array.isArray(payload && payload.items) ? payload.items : Array.isArray(payload && payload.data && payload.data.items) ? payload.data.items : [];
+      const dateOf = (entry) => pick(entry, 'updatedAt', 'updated_at', 'createdAt', 'created_at') || new Date().toISOString();
+      function employeeNameOf(entry) {
+        const direct = pick(entry, 'employeeName', 'employee_name');
+        if (direct) return direct;
+        const employeeId = pick(entry, 'employeeId', 'employee_id');
+        if (employeeId !== undefined && employeeId !== null && employeeNames.has(String(employeeId))) return employeeNames.get(String(employeeId));
+        const title = String(pick(entry, 'title') || '');
+        const titleMatch = title.match(/^@(.+?)(?::|：|\s+对话(?:\s|$))/);
+        return titleMatch ? titleMatch[1] : '';
+      }
+      function formatDay(value) { const date = new Date(value); return Number.isNaN(date.getTime()) ? '较早记录' : new Intl.DateTimeFormat('zh-CN', { year: 'numeric', month: 'long', day: 'numeric', weekday: 'short' }).format(date); }
+      function formatTime(value) { const date = new Date(value); return Number.isNaN(date.getTime()) ? '' : new Intl.DateTimeFormat('zh-CN', { hour: '2-digit', minute: '2-digit' }).format(date); }
+      function render() {
+        const keyword = search.value.trim().toLowerCase();
+        const entries = conversations.filter((entry) => `${pick(entry, 'title') || ''}`.toLowerCase().includes(keyword));
+        surface.replaceChildren();
+        if (!entries.length) {
+          const empty = document.createElement('div'); empty.className = 'empty-page-state'; empty.append(icon(keyword ? 'search-x' : 'messages-square'), Object.assign(document.createElement('p'), { textContent: keyword ? '没有匹配的历史记录' : '还没有保存的对话，去开始第一段问数吧。' })); surface.append(empty); refreshIcons(); return;
+        }
+        const timeline = document.createElement('div'); timeline.className = 'history-timeline';
+        const groups = new Map();
+        entries.forEach((entry) => { const day = formatDay(dateOf(entry)); if (!groups.has(day)) groups.set(day, []); groups.get(day).push(entry); });
+        groups.forEach((group, day) => {
+          const section = document.createElement('section'); section.className = 'history-group';
+          section.append(Object.assign(document.createElement('h2'), { className: 'history-group-date', textContent: day }));
+          group.forEach((entry) => {
+            const row = document.createElement('button'); row.type = 'button'; row.className = 'history-item';
+            const employeeName = employeeNameOf(entry);
+            const hasEmployee = Boolean(employeeName || pick(entry, 'employeeId', 'employee_id'));
+            const detail = employeeName ? `数字员工对话 · @${employeeName}` : hasEmployee ? '数字员工对话' : '智能问数对话';
+            const copy = document.createElement('div'); copy.append(Object.assign(document.createElement('h2'), { textContent: pick(entry, 'title') || '新对话' }), Object.assign(document.createElement('p'), { textContent: detail }));
+            row.append(copy, Object.assign(document.createElement('time'), { textContent: formatTime(dateOf(entry)) }));
+            row.addEventListener('click', () => window.location.assign(`/chat?conversation=${encodeURIComponent(pick(entry, 'id'))}`)); section.append(row);
+          }); timeline.append(section);
+        }); surface.append(timeline); refreshIcons();
+      }
+      async function load() {
+        refresh.disabled = true;
+        try {
+          const [conversationResult, employeeResult] = await Promise.allSettled([
+            fetch('/api/chat/conversations?page=1&limit=100', { credentials: 'same-origin' }),
+            fetch('/api/chat/employees', { credentials: 'same-origin' })
+          ]);
+          if (conversationResult.status !== 'fulfilled') throw conversationResult.reason;
+          if (conversationResult.value.status === 401) return window.location.assign('/login');
+          if (!conversationResult.value.ok) throw new Error(`历史记录读取失败（${conversationResult.value.status}）`);
+          const data = await conversationResult.value.json();
+          employeeNames = new Map();
+          if (employeeResult.status === 'fulfilled' && employeeResult.value.ok) {
+            const employees = rowsOf(await employeeResult.value.json());
+            employeeNames = new Map(employees.map((employee) => [String(pick(employee, 'id')), String(pick(employee, 'name') || '')]));
+          }
+          conversations = rowsOf(data).sort((a, b) => new Date(dateOf(b)) - new Date(dateOf(a))); render();
+        } catch (_) {
+          surface.replaceChildren(); const empty = document.createElement('div'); empty.className = 'empty-page-state'; empty.append(icon('cloud-off'), Object.assign(document.createElement('p'), { textContent: '历史记录暂时无法加载，请稍后重试。' })); surface.append(empty); refreshIcons();
+        } finally { refresh.disabled = false; }
+      }
+      search.addEventListener('input', render); refresh.addEventListener('click', load); refreshIcons(); load();
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#061326">
+  <title>数智运行大屏 · 瞭望与问数系统</title>
+  <link rel="stylesheet" href="/advanced-admin.css">
+</head>
+<body class="screen-body">
+  <main class="screen-shell" id="screenApp">
+    <header class="screen-header">
+      <a class="screen-brand" href="/advanced-admin.html"><i data-lucide="radar" aria-hidden="true"></i><span>瞭望与问数系统</span></a>
+      <h1 class="screen-title">数智运行大屏</h1>
+      <div class="screen-time"><i data-lucide="clock-3" aria-hidden="true"></i><b id="screenClock">--</b></div>
+    </header>
+
+    <section class="screen-kpis" aria-label="实时指标">
+      <article class="screen-kpi"><span>数据采集总量</span><strong id="kpiCollected">--</strong><small id="kpiCollectedNote">正在读取</small></article>
+      <article class="screen-kpi"><span>仓库有效条目</span><strong id="kpiWarehouse">--</strong><small id="kpiWarehouseNote">正在读取</small></article>
+      <article class="screen-kpi"><span>深度采集完成率</span><strong id="kpiDeep">--</strong><small id="kpiDeepNote">正在读取</small></article>
+      <article class="screen-kpi"><span>启用智能服务</span><strong id="kpiServices">--</strong><small id="kpiServicesNote">正在读取</small></article>
+    </section>
+
+    <section class="screen-grid">
+      <div class="screen-column">
+        <article class="screen-card"><h2>近 7 日采集趋势</h2><div class="screen-chart-wrap"><canvas id="collectionTrend"></canvas></div></article>
+        <article class="screen-card"><h2>数据质量与深度加工</h2><div class="screen-chart-wrap compact"><canvas id="qualityChart"></canvas></div></article>
+      </div>
+      <div class="screen-column">
+        <article class="screen-card"><h2>数据来源分布</h2><div class="screen-chart-wrap"><canvas id="sourceChart"></canvas></div></article>
+        <article class="screen-card"><h2>系统健康度</h2><div class="screen-chart-wrap compact"><canvas id="healthChart"></canvas></div></article>
+      </div>
+      <div class="screen-column">
+        <article class="screen-card"><h2>采集管道状态</h2><div class="screen-list" id="pipelineList"></div></article>
+        <article class="screen-card"><h2>热门采集主题</h2><div class="screen-list" id="topicRanking"></div></article>
+        <article class="screen-card"><h2>实时告警</h2><div class="screen-list" id="alertList"></div></article>
+      </div>
+    </section>
+  </main>
+
+  <script src="/vendor/lucide.js"></script>
+  <script src="/vendor/chart.js"></script>
+  <script>
+  (() => {
+    'use strict';
+    const charts = {};
+    const fmt = new Intl.NumberFormat('zh-CN');
+    const $ = (id) => document.getElementById(id);
+    const escapeHtml = (v) => String(v ?? '').replace(/[&<>'"]/g, (c) => ({ '&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;' }[c]));
+    const fallback = {
+      collected: 0, warehouse: 0, deepCompleted: 0, deepTotal: 0, services: 0,
+      trend: [0, 0, 0, 0, 0, 0, 0],
+      trendLabels: ['—','—','—','—','—','—','—'],
+      sources: [{ name:'暂无来源数据', value:0 }],
+      quality: { labels:['已深度采集','待深度采集'], values:[0, 0] },
+      health: { labels:['接口','队列','仓库','模型'], values:[0, 0, 0, 0] },
+      pipelines: [], topics: [], alerts: [{ text:'暂无可用监测数据', tone:'warn' }]
+    };
+    function iconize() { window.lucide?.createIcons?.(); }
+    function n(value, alternative = 0) { const result = Number(value); return Number.isFinite(result) ? result : alternative; }
+    function values(source, candidates, defaultValue) { for (const key of candidates) if (source?.[key] !== undefined) return source[key]; return defaultValue; }
+    function list(source, candidates, defaultValue) { const value = values(source, candidates, defaultValue); return Array.isArray(value) ? value : defaultValue; }
+    async function getJson(url) {
+      try {
+        const response = await fetch(url, { credentials:'same-origin', headers:{ Accept:'application/json' } });
+        if (!response.ok) return null;
+        const payload = await response.json();
+        if (payload.success === false || (payload.code !== undefined && Number(payload.code) !== 0)) return null;
+        return payload;
+      } catch (_) { return null; }
+    }
+    async function getData() {
+      const [visualPayload, reportPayload, modelPayload, employeePayload, sourcePayload, taskPayload, warehousePayload] = await Promise.all([
+        getJson('/api/admin/advanced/visual-data'),
+        getJson('/api/report/summary'),
+        getJson('/api/admin/advanced/models?page=1&pageSize=100&limit=100'),
+        getJson('/api/admin/advanced/employees?page=1&pageSize=100&limit=100'),
+        getJson('/api/admin/advanced/outlook/sources?page=1&pageSize=100&limit=100'),
+        getJson('/api/admin/advanced/deep-collect?page=1&pageSize=100&limit=100'),
+        getJson('/api/admin/advanced/warehouse?page=1&pageSize=100&limit=100')
+      ]);
+      return { visual: visualPayload?.data || visualPayload || {}, report: reportPayload?.data || reportPayload || {}, models: modelPayload || {}, employees: employeePayload || {}, sources: sourcePayload || {}, tasks: taskPayload || {}, warehouse: warehousePayload || {} };
+    }
+    function dateKey(value) { const date = new Date(value); return Number.isNaN(date.getTime()) ? '' : `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}-${String(date.getDate()).padStart(2,'0')}`; }
+    function sevenDayTrend(rows) {
+      const counts = new Map((Array.isArray(rows) ? rows : []).map((item) => [String(item.date || item.createdAt || item.created_at || ''), n(item.value ?? item.count, 0)]));
+      const labels = [], valuesOut = [];
+      for (let offset = 6; offset >= 0; offset -= 1) {
+        const date = new Date(); date.setHours(0,0,0,0); date.setDate(date.getDate() - offset);
+        const key = dateKey(date); labels.push(new Intl.DateTimeFormat('zh-CN', { month:'numeric', day:'numeric', weekday:'short' }).format(date)); valuesOut.push(counts.get(key) || 0);
+      }
+      return { labels, values: valuesOut };
+    }
+    function normalized(bundle) {
+      const raw = bundle.visual || {};
+      const report = bundle.report || {};
+      const counts = raw.counts || raw.metrics || raw.overview || raw;
+      const modelData = bundle.models.data || bundle.models.items || {};
+      const employeeItems = Array.isArray(bundle.employees.items) ? bundle.employees.items : (Array.isArray(bundle.employees.data) ? bundle.employees.data : []);
+      const sourceItems = Array.isArray(bundle.sources.items) ? bundle.sources.items : (Array.isArray(bundle.sources.data) ? bundle.sources.data : []);
+      const taskItems = Array.isArray(bundle.tasks.items) ? bundle.tasks.items : (Array.isArray(bundle.tasks.data) ? bundle.tasks.data : []);
+      const warehouseItems = Array.isArray(bundle.warehouse.items) ? bundle.warehouse.items : (Array.isArray(bundle.warehouse.data) ? bundle.warehouse.data : []);
+      const warehouse = n(values(counts, ['total','warehouse','warehouseTotal','items'], report.warehouseTotal), n(report.warehouseTotal, 0));
+      const collected = n(values(counts, ['collected','collectionTotal','totalCollected'], report.outlookItems), n(report.outlookItems, warehouse));
+      const deepCompleted = n(values(counts, ['deepCollected','deepCompleted','deep_completed'], report.deepCompleted), n(report.deepCompleted, 0));
+      const deepTotal = Math.max(warehouse, n(values(counts, ['deepTotal','deep_total'], warehouse), warehouse));
+      const modelStats = bundle.models.stats || bundle.models.data?.stats || {};
+      const activeModels = n(modelStats.active, modelData.active); const totalModels = n(modelStats.total, modelData.total || (Array.isArray(bundle.models.items) ? bundle.models.items.length : 0));
+      const activeEmployees = employeeItems.filter((item) => String(item.status || 'active') === 'active').length;
+      const activeSources = sourceItems.filter((item) => String(item.status || 'active') === 'active').length;
+      const services = activeModels + activeEmployees + activeSources;
+      const visualTrend = list(raw, ['trend','collectionTrend','dailyTrend'], []);
+      const trend = sevenDayTrend(visualTrend);
+      const sources = list(raw, ['sources','sourceDistribution'], []).map((item) => typeof item === 'object' ? { name:item.name || item.source || '未命名', value:n(item.value ?? item.count, 0) } : item);
+      const sourceValues = sources.length ? sources : fallback.sources;
+      const rate = deepTotal ? Math.round(deepCompleted / deepTotal * 100) : 0;
+      const quality = { labels:['深度完成率','待深度采集'], values:[rate, Math.max(0, 100-rate)] };
+      const health = { labels:['接口','队列','仓库','模型'], values:[activeSources ? 100 : 0, taskItems.some((item) => item.status === 'failed') ? 35 : 100, warehouse ? 100 : 0, totalModels ? Math.round(activeModels / totalModels * 100) : 0] };
+      const topicCounts = new Map(); warehouseItems.forEach((item) => { const key = item.keyword || item.topic; if (key) topicCounts.set(key, (topicCounts.get(key) || 0) + 1); });
+      const topics = [...topicCounts.entries()].sort((a,b) => b[1]-a[1]).slice(0,5).map(([name,value]) => ({ name, value }));
+      const pipelines = sourceItems.filter((item) => item.status === 'active').slice(0, 4).map((item) => ({ name:item.name, status:'正常', tone:'ok' }));
+      const running = taskItems.filter((item) => ['pending','running'].includes(item.status)).length;
+      if (running) pipelines.push({ name:'深度采集队列', status:`${running} 项运行中`, tone:'warn' });
+      const failed = taskItems.filter((item) => item.status === 'failed').length;
+      const alerts = failed ? [{ text:`有 ${failed} 项深度采集任务失败，请及时复核`, tone:'danger' }] : [{ text:'当前没有发现失败的深度采集任务', tone:'ok' }];
+      return { collected, warehouse, deepCompleted, deepTotal, services, trend:trend.values, trendLabels:trend.labels, sources:sourceValues, quality, health, pipelines, topics, alerts };
+    }
+    function setKpi(id, value, note) { $(id).textContent = typeof value === 'string' ? value : fmt.format(value); $(id + 'Note').textContent = note; }
+    function chart(name, id, config) { if (charts[name]) charts[name].destroy(); charts[name] = new Chart($(id), config); }
+    function axis() { return { grid:{ color:'rgba(136, 193, 225, .10)' }, ticks:{ color:'#83a7c0', font:{ size:10 } }, border:{ display:false } }; }
+    function render(data) {
+      setKpi('kpiCollected', data.collected, '已写入瞭望采集结果');
+      setKpi('kpiWarehouse', data.warehouse, '当前内容仓库记录');
+      const rate = data.deepTotal ? Math.round(data.deepCompleted / data.deepTotal * 100) : 0;
+      setKpi('kpiDeep', rate + '%', `${fmt.format(data.deepCompleted)} / ${fmt.format(data.deepTotal)} 条已完成`);
+      setKpi('kpiServices', data.services, '启用模型、员工与瞭望源');
+      chart('trend', 'collectionTrend', { type:'line', data:{ labels:data.trendLabels, datasets:[{ data:data.trend, borderColor:'#49d9d2', backgroundColor:'rgba(62, 214, 205, .13)', fill:true, tension:.38, pointRadius:2.5, pointBackgroundColor:'#b8ffff', borderWidth:2 }] }, options:{ responsive:true, maintainAspectRatio:false, plugins:{ legend:{ display:false }, tooltip:{ backgroundColor:'#092642', titleColor:'#d8f7ff', bodyColor:'#b4d4e6', padding:9 } }, scales:{ x:axis(), y:{ ...axis(), beginAtZero:true } } } });
+      const sourceColors = ['#42cfd0','#3b8fe8','#9b8cff','#ffae57','#ff7188'];
+      chart('sources', 'sourceChart', { type:'doughnut', data:{ labels:data.sources.map((item) => item.name), datasets:[{ data:data.sources.map((item) => item.value), backgroundColor:sourceColors, borderColor:'#0b2948', borderWidth:3, hoverOffset:6 }] }, options:{ responsive:true, maintainAspectRatio:false, cutout:'63%', plugins:{ legend:{ position:'bottom', labels:{ color:'#a8c8dc', padding:13, boxWidth:9, font:{ size:10 } } } } } });
+      const quality = data.quality || fallback.quality;
+      chart('quality', 'qualityChart', { type:'bar', data:{ labels:quality.labels, datasets:[{ data:quality.values, backgroundColor:['#4bd19b','#ffad59','#48a8ff','#ff7188'], borderRadius:5, barThickness:16 }] }, options:{ responsive:true, maintainAspectRatio:false, plugins:{ legend:{ display:false } }, scales:{ x:axis(), y:{ ...axis(), beginAtZero:true, max:100 } } } });
+      const health = data.health || fallback.health;
+      chart('health', 'healthChart', { type:'radar', data:{ labels:health.labels, datasets:[{ data:health.values, borderColor:'#48a8ff', backgroundColor:'rgba(65, 169, 237, .21)', pointBackgroundColor:'#58e0d7', borderWidth:2 }] }, options:{ responsive:true, maintainAspectRatio:false, plugins:{ legend:{ display:false } }, scales:{ r:{ min:0, max:100, ticks:{ display:false }, pointLabels:{ color:'#9fc0d5', font:{ size:10 } }, grid:{ color:'rgba(136, 193, 225, .14)' }, angleLines:{ color:'rgba(136, 193, 225, .14)' } } } } });
+      renderPipelines(data.pipelines || fallback.pipelines);
+      renderTopics(data.topics || fallback.topics);
+      renderAlerts(data.alerts || fallback.alerts);
+    }
+    function renderPipelines(items) { $('pipelineList').innerHTML = items.length ? items.map((item) => `<div class="screen-list-row"><i class="status-mark${item.tone === 'warn' ? ' is-warning' : item.tone === 'danger' ? ' is-danger' : ''}"></i><span>${escapeHtml(item.name || item.title)}</span><b>${escapeHtml(item.status || '正常')}</b></div>`).join('') : '<div class="screen-list-row"><span>暂无可用管道数据</span></div>'; }
+    function renderTopics(items) { $('topicRanking').innerHTML = items.length ? items.map((item, index) => `<div class="screen-rank"><i>${String(index + 1).padStart(2, '0')}</i><div><span>${escapeHtml(item.name || item.topic || item.title)}</span><div class="rank-meter"><b style="width:${Math.min(100, n(item.value ?? item.count, 0) * 12)}%"></b></div></div><b>${n(item.value ?? item.count, 0)}</b></div>`).join('') : '<div class="screen-list-row"><span>暂无热门主题数据</span></div>'; }
+    function renderAlerts(items) { $('alertList').innerHTML = items.map((item) => `<div class="screen-list-row"><i class="status-mark${item.tone === 'warn' ? ' is-warning' : item.tone === 'danger' ? ' is-danger' : ''}"></i><span>${escapeHtml(item.text || item.message || item.name)}</span></div>`).join(''); }
+    function clock() { $('screenClock').textContent = new Date().toLocaleString('zh-CN', { hour12:false }); }
+    async function refresh() { const raw = await getData(); render(normalized(raw)); }
+    clock(); iconize(); refresh(); setInterval(clock, 1000); setInterval(refresh, 30000);
+  })();
+  </script>
+</body>
+</html>

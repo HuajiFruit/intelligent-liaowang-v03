@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#176b55">
+  <title>智能问数 · 瞭望与问数系统</title>
+  <link rel="stylesheet" href="/chat.css">
+</head>
+<body class="chat-page">
+  <div class="chat-app" id="chatApp">
+    <aside class="chat-sidebar" id="chatSidebar" aria-label="对话侧栏">
+      <div class="chat-sidebar-head">
+        <a class="chat-brand" href="/chat" aria-label="瞭望与问数系统，回到新对话">
+          <span class="chat-brand-mark" aria-hidden="true"><i data-lucide="radar"></i></span>
+          <span class="chat-brand-copy"><strong>瞭望与问数系统</strong><small>DATAFINDER AGENT OS</small></span>
+        </a>
+        <button class="chat-icon-button sidebar-collapse" id="sidebarCollapse" type="button" aria-label="收起侧栏" title="收起侧栏">
+          <i data-lucide="panel-left-close"></i>
+        </button>
+      </div>
+
+      <button class="new-chat-button" id="newConversationButton" type="button">
+        <i data-lucide="square-pen" aria-hidden="true"></i>
+        <span>新建对话</span>
+        <kbd>Ctrl K</kbd>
+      </button>
+
+      <nav class="chat-sidebar-nav" aria-label="用户功能">
+        <a class="chat-nav-link active" href="/chat"><i data-lucide="message-square"></i><span>智能问数</span></a>
+        <a class="chat-nav-link" href="/employee"><i data-lucide="bot"></i><span>数字员工</span></a>
+        <a class="chat-nav-link" href="/history"><i data-lucide="history"></i><span>历史记录</span></a>
+        <a class="chat-nav-link" href="/report"><i data-lucide="chart-no-axes-combined"></i><span>数据报告</span></a>
+      </nav>
+
+      <div class="conversation-section">
+        <div class="conversation-section-title">
+          <span>最近对话</span>
+          <button class="chat-icon-button small" id="refreshConversationsButton" type="button" aria-label="刷新对话列表" title="刷新">
+            <i data-lucide="refresh-cw"></i>
+          </button>
+        </div>
+        <div class="conversation-list" id="conversationList" aria-live="polite">
+          <div class="conversation-loading"><span class="loading-dot"></span><span>正在加载对话</span></div>
+        </div>
+      </div>
+
+      <div class="chat-sidebar-footer">
+        <a class="account-entry" href="/dashboard" title="前往工作台">
+          <span class="account-avatar" id="accountAvatar">U</span>
+          <span class="account-copy"><strong id="accountName">正在加载</strong><small id="accountRole">用户工作台</small></span>
+          <i data-lucide="chevrons-up-down" aria-hidden="true"></i>
+        </a>
+        <button class="chat-icon-button logout-button" id="logoutButton" type="button" aria-label="退出登录" title="退出登录">
+          <i data-lucide="log-out"></i>
+        </button>
+      </div>
+    </aside>
+
+    <div class="chat-sidebar-backdrop" id="sidebarBackdrop" hidden></div>
+
+    <main class="chat-main">
+      <header class="chat-topbar">
+        <div class="chat-topbar-leading">
+          <button class="chat-icon-button mobile-menu-button" id="mobileMenuButton" type="button" aria-label="打开对话侧栏" aria-expanded="false">
+            <i data-lucide="menu"></i>
+          </button>
+          <div class="chat-title-block">
+            <h1 id="conversationHeading">智能问数</h1>
+            <p id="conversationHint"><span class="online-dot"></span>数据与智能体服务已就绪</p>
+          </div>
+        </div>
+        <div class="chat-topbar-actions">
+          <label class="model-picker" for="modelSelect" title="选择本次对话使用的模型">
+            <i data-lucide="cpu"></i>
+            <select id="modelSelect" aria-label="选择模型" disabled>
+              <option>正在加载模型…</option>
+            </select>
+            <i data-lucide="chevron-down" class="select-chevron" aria-hidden="true"></i>
+          </label>
+          <button class="chat-icon-button" id="moreActionsButton" type="button" aria-label="对话操作" title="对话操作">
+            <i data-lucide="ellipsis"></i>
+          </button>
+          <div class="chat-action-menu" id="moreActionsMenu" hidden>
+            <button type="button" data-action="rename"><i data-lucide="pencil-line"></i>重命名对话</button>
+            <button type="button" data-action="clear"><i data-lucide="eraser"></i>清空当前视图</button>
+            <button type="button" data-action="delete" class="danger"><i data-lucide="trash-2"></i>删除对话</button>
+          </div>
+        </div>
+      </header>
+
+      <section class="chat-scroll-area" id="chatScrollArea" aria-label="对话内容">
+        <div class="chat-message-list" id="messageList" aria-live="polite" aria-relevant="additions text">
+          <section class="chat-welcome" id="welcomePanel">
+            <div class="welcome-orbit" aria-hidden="true"><i data-lucide="sparkles"></i></div>
+            <p class="welcome-kicker">瞭望与问数 · AI 数据工作台</p>
+            <h2>今天想了解什么？</h2>
+            <p>用自然语言查询数据、生成分析结论，或输入 <strong>@</strong> 调用数字员工。</p>
+            <div class="prompt-grid" aria-label="示例问题">
+              <button type="button" class="prompt-card" data-prompt="请概览今天的数据采集情况">
+                <i data-lucide="chart-column-big"></i><span><strong>查看数据概览</strong><small>今天的数据采集情况</small></span>
+              </button>
+              <button type="button" class="prompt-card" data-prompt="请分析本周的用户增长趋势">
+                <i data-lucide="trending-up"></i><span><strong>分析增长趋势</strong><small>本周用户变化与结论</small></span>
+              </button>
+              <button type="button" class="prompt-card" data-prompt="请生成本周业务数据报告">
+                <i data-lucide="file-chart-column"></i><span><strong>生成数据报告</strong><small>汇总关键指标与建议</small></span>
+              </button>
+              <button type="button" class="prompt-card" data-prompt="@天气 北京今天天气怎么样？">
+                <i data-lucide="cloud-sun"></i><span><strong>调用数字员工</strong><small>@天气、@新闻及更多助手</small></span>
+              </button>
+            </div>
+          </section>
+        </div>
+      </section>
+
+      <footer class="chat-composer-shell">
+        <div class="employee-chip" id="employeeChip" hidden>
+          <span class="employee-chip-icon"><i data-lucide="bot"></i></span>
+          <span id="employeeChipName">数字员工</span>
+          <button type="button" id="clearEmployeeButton" aria-label="取消选择数字员工"><i data-lucide="x"></i></button>
+        </div>
+        <div class="composer-popover" id="employeePopover" role="listbox" aria-label="选择数字员工" hidden></div>
+        <div class="composer-popover" id="commandPopover" role="listbox" aria-label="快捷功能" hidden></div>
+        <form class="chat-composer" id="chatForm">
+          <div class="composer-input-wrap">
+            <textarea id="messageInput" rows="1" maxlength="8000" placeholder="输入问题，@ 调用数字员工，/ 使用快捷功能" aria-label="输入问题"></textarea>
+            <button class="composer-icon-button" id="stopButton" type="button" aria-label="停止生成" title="停止生成" hidden><i data-lucide="square"></i></button>
+          </div>
+          <button class="send-button" id="sendButton" type="submit" aria-label="发送消息" disabled>
+            <i data-lucide="arrow-up"></i><span>发送</span>
+          </button>
+        </form>
+        <div class="composer-footnote"><span><kbd>Enter</kbd> 发送</span><span><kbd>Shift Enter</kbd> 换行</span><span>AI 生成内容仅供参考，请结合实际业务判断</span></div>
+      </footer>
+    </main>
+  </div>
+
+  <dialog class="chat-dialog" id="renameDialog">
+    <form method="dialog" class="chat-dialog-card" id="renameForm">
+      <div class="chat-dialog-head"><span class="dialog-icon blue"><i data-lucide="pencil-line"></i></span><div><h2>重命名对话</h2><p>给这段对话一个更容易识别的名称。</p></div><button class="dialog-close" value="cancel" aria-label="关闭"><i data-lucide="x"></i></button></div>
+      <label class="dialog-field" for="renameInput">对话名称<input id="renameInput" maxlength="80" required autocomplete="off"></label>
+      <div class="chat-dialog-actions"><button class="dialog-button secondary" value="cancel">取消</button><button class="dialog-button primary" id="renameSubmit" value="default">保存名称</button></div>
+    </form>
+  </dialog>
+
+  <dialog class="chat-dialog" id="deleteDialog">
+    <form method="dialog" class="chat-dialog-card compact" id="deleteForm">
+      <div class="chat-dialog-head"><span class="dialog-icon danger"><i data-lucide="triangle-alert"></i></span><div><h2>删除这段对话？</h2><p>消息和生成结果将无法恢复。</p></div><button class="dialog-close" value="cancel" aria-label="关闭"><i data-lucide="x"></i></button></div>
+      <div class="chat-dialog-actions"><button class="dialog-button secondary" value="cancel">取消</button><button class="dialog-button danger" id="deleteSubmit" value="default">删除对话</button></div>
+    </form>
+  </dialog>
+
+  <div class="chat-toast" id="chatToast" role="status" aria-live="polite" hidden><i data-lucide="circle-check"></i><span id="chatToastText"></span></div>
+
+  <script src="/vendor/lucide.js"></script>
+  <script src="/vendor/chart.js"></script>
+  <script src="/chat.js" defer></script>
+</body>
+</html>

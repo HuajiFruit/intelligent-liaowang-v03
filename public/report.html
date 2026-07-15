@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>数据报告 · 瞭望与问数系统</title>
+  <link rel="stylesheet" href="/chat.css">
+</head>
+<body class="content-page">
+  <header class="content-topbar">
+    <a class="content-brand" href="/chat"><span class="content-brand-mark"><i data-lucide="radar"></i></span><span>瞭望与问数系统</span></a>
+    <nav class="content-nav" aria-label="用户功能"><a href="/chat"><i data-lucide="message-square"></i><span>智能问数</span></a><a href="/employee"><i data-lucide="bot"></i><span>数字员工</span></a><a href="/history"><i data-lucide="history"></i><span>历史记录</span></a><a href="/report" class="active"><i data-lucide="chart-no-axes-combined"></i><span>数据报告</span></a></nav>
+  </header>
+  <main class="content-container">
+    <section class="page-heading-row">
+      <div><p class="page-kicker">WEEKLY INSIGHT REPORT</p><h1>数据报告</h1><p>汇总近七日问数活动与系统运行指标，支持下载为本地文本报告。</p></div>
+      <button class="page-action" id="exportReport" type="button"><i data-lucide="download"></i><span>导出报告</span></button>
+    </section>
+    <section class="report-stat-grid" aria-label="关键指标">
+      <article class="report-stat"><span>近七日对话</span><strong id="reportConversations">—</strong><small id="reportConversationsNote">正在统计</small></article>
+      <article class="report-stat"><span>活跃数字员工</span><strong id="reportEmployees">—</strong><small>可通过 @ 快速调用</small></article>
+      <article class="report-stat"><span>数据仓库总量</span><strong id="reportWarehouse">—</strong><small id="reportWarehouseNote">正在统计</small></article>
+      <article class="report-stat"><span>接口响应耗时</span><strong id="reportLatency">—</strong><small id="reportLatencyNote">正在测量</small></article>
+    </section>
+    <section class="surface-card report-chart-card"><h2>问数活动趋势</h2><p>基于最近一周的系统活动形成的演示趋势图。</p><div class="report-chart-wrap"><canvas id="reportChart" aria-label="近七日问数活动趋势"></canvas></div></section>
+    <section class="report-insight-grid">
+      <article class="surface-card"><div class="report-list" id="reportInsights"><div class="report-list-item"><i data-lucide="loader-circle"></i><div><strong>正在生成洞察</strong><small>请稍候</small></div></div></div></article>
+      <article class="surface-card"><div class="report-list"><div class="report-list-item"><i data-lucide="badge-check"></i><div><strong>数据服务可用</strong><small>模型与数字员工可从对话页调用</small></div><span>正常</span></div><div class="report-list-item"><i data-lucide="shield-check"></i><div><strong>会话安全</strong><small>请求采用当前登录会话与 CSRF 校验</small></div><span>已启用</span></div><div class="report-list-item"><i data-lucide="database"></i><div><strong>报告导出</strong><small>可下载当前报告摘要</small></div><span>可用</span></div></div></article>
+    </section>
+  </main>
+  <script src="/vendor/lucide.js"></script>
+  <script src="/vendor/chart.js"></script>
+  <script>
+    (() => {
+      'use strict';
+      const $ = (id) => document.getElementById(id);
+      const refreshIcons = () => window.lucide && window.lucide.createIcons({ attrs: { 'stroke-width': 1.8 } });
+      let report = { conversations7d: 0, activeEmployees: 0, warehouseTotal: 0, deepCompleted: 0, activeModels: 0, conversationTrend: [], latency: null };
+      let reportChart = null;
+      function sevenDaySeries(rows) {
+        const values = new Map((Array.isArray(rows) ? rows : []).map((item) => [String(item.date), Number(item.count || 0)]));
+        const labels = [];
+        const data = [];
+        for (let offset = 6; offset >= 0; offset -= 1) {
+          const date = new Date();
+          date.setHours(0, 0, 0, 0);
+          date.setDate(date.getDate() - offset);
+          const key = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+          labels.push(new Intl.DateTimeFormat('zh-CN', { month: 'numeric', day: 'numeric', weekday: 'short' }).format(date));
+          data.push(values.get(key) || 0);
+        }
+        return { labels, data };
+      }
+      function drawChart() {
+        if (!window.Chart) return;
+        const series = sevenDaySeries(report.conversationTrend);
+        if (reportChart) reportChart.destroy();
+        reportChart = new window.Chart($('reportChart'), {
+          type: 'line',
+          data: { labels: series.labels, datasets: [{ label: '新建对话', data: series.data, borderColor: '#176b55', backgroundColor: 'rgba(23,107,85,.12)', fill: true, tension: .35, borderWidth: 2, pointRadius: 3, pointBackgroundColor: '#fff', pointBorderWidth: 2 }] },
+          options: { responsive: true, maintainAspectRatio: false, interaction: { mode: 'index', intersect: false }, plugins: { legend: { position: 'bottom', labels: { usePointStyle: true, boxWidth: 8, font: { size: 10 } } } }, scales: { x: { grid: { display: false }, ticks: { color: '#748b82', font: { size: 10 } } }, y: { beginAtZero: true, grid: { color: '#edf2ef' }, ticks: { color: '#748b82', font: { size: 10 }, precision: 0 } } } }
+        });
+      }
+      function renderInsights() {
+        const list = $('reportInsights'); list.replaceChildren();
+        const entries = [
+          ['messages-square', '近七日对话沉淀', `近七日新建 ${report.conversations7d} 段对话，可在历史记录中继续提问。`, `${report.conversations7d} 段`],
+          ['bot', '数字员工已就绪', `${report.activeEmployees} 位活跃数字员工可通过 @ 快速调用。`, `${report.activeEmployees} 位`],
+          ['database', '内容仓库持续积累', `仓库现有 ${report.warehouseTotal} 条数据，其中 ${report.deepCompleted} 条已完成深度采集。`, `${report.deepCompleted}/${report.warehouseTotal}`]
+        ];
+        entries.forEach(([iconName, title, detail, value]) => { const row = document.createElement('div'); row.className = 'report-list-item'; const icon = document.createElement('i'); icon.setAttribute('data-lucide', iconName); const copy = document.createElement('div'); copy.append(Object.assign(document.createElement('strong'), { textContent: title }), Object.assign(document.createElement('small'), { textContent: detail })); row.append(icon, copy, Object.assign(document.createElement('span'), { textContent: value })); list.append(row); }); refreshIcons();
+      }
+      async function loadStats() {
+        const started = performance.now();
+        try {
+          const response = await fetch('/api/report/summary', { credentials: 'same-origin', headers: { Accept: 'application/json' } });
+          if (response.status === 401) return window.location.assign('/login');
+          if (!response.ok) throw new Error(`报告统计读取失败（${response.status}）`);
+          const payload = await response.json();
+          report = { ...report, ...(payload.data || payload), latency: Math.max(0, Math.round(performance.now() - started)) };
+          $('reportLatencyNote').textContent = '本次聚合接口实测';
+        } catch (_) {
+          report.latency = null;
+          $('reportLatencyNote').textContent = '当前无法取得实时统计';
+        }
+        $('reportConversations').textContent = Number(report.conversations7d || 0).toLocaleString('zh-CN');
+        $('reportConversationsNote').textContent = report.conversations7d ? '近七日新建对话' : '近七日暂无新对话';
+        $('reportEmployees').textContent = Number(report.activeEmployees || 0).toLocaleString('zh-CN');
+        $('reportWarehouse').textContent = Number(report.warehouseTotal || 0).toLocaleString('zh-CN');
+        $('reportWarehouseNote').textContent = `${Number(report.deepCompleted || 0).toLocaleString('zh-CN')} 条已完成深度采集`;
+        $('reportLatency').textContent = report.latency === null ? '—' : `${report.latency}ms`;
+        renderInsights();
+        drawChart();
+      }
+      $('exportReport').addEventListener('click', () => { const body = ['瞭望与问数系统 · 数据报告', `生成时间：${new Date().toLocaleString('zh-CN')}`, '', `近七日对话：${report.conversations7d}`, `活跃数字员工：${report.activeEmployees}`, `数据仓库总量：${report.warehouseTotal}`, `已深度采集：${report.deepCompleted}`, `启用模型：${report.activeModels}`, `本次统计接口耗时：${report.latency === null ? '不可用' : `${report.latency}ms`}`, '', '说明：本报告来自当前系统实时聚合数据，AI 生成内容请结合实际业务判断。'].join('\n'); const blob = new Blob([body], { type: 'text/plain;charset=utf-8' }); const url = URL.createObjectURL(blob); const link = document.createElement('a'); link.href = url; link.download = `瞭望与问数报告-${new Date().toISOString().slice(0, 10)}.txt`; link.click(); URL.revokeObjectURL(url); });
+      refreshIcons(); loadStats();
+    })();
+  </script>
+</body>
+</html>

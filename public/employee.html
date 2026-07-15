@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>数字员工 · 瞭望与问数系统</title>
+  <link rel="stylesheet" href="/chat.css">
+</head>
+<body class="content-page">
+  <header class="content-topbar">
+    <a class="content-brand" href="/chat"><span class="content-brand-mark"><i data-lucide="radar"></i></span><span>瞭望与问数系统</span></a>
+    <nav class="content-nav" aria-label="用户功能"><a href="/chat"><i data-lucide="message-square"></i><span>智能问数</span></a><a href="/employee" class="active"><i data-lucide="bot"></i><span>数字员工</span></a><a href="/history"><i data-lucide="history"></i><span>历史记录</span></a><a href="/report"><i data-lucide="chart-no-axes-combined"></i><span>数据报告</span></a></nav>
+  </header>
+  <main class="content-container">
+    <section class="page-heading-row"><div><p class="page-kicker">DIGITAL EMPLOYEE HUB</p><h1>数字员工</h1><p>选择一位专业助手，系统会将其能力与模型配置带入新的对话。</p></div><a class="page-action" href="/chat"><i data-lucide="message-square-plus"></i><span>进入智能问数</span></a></section>
+    <section class="employee-grid" id="employeeGrid" aria-live="polite"><div class="empty-page-state"><i data-lucide="loader-circle"></i><p>正在加载数字员工…</p></div></section>
+  </main>
+  <script src="/vendor/lucide.js"></script>
+  <script>
+    (() => {
+      'use strict';
+      const grid = document.getElementById('employeeGrid');
+      const fallback = [
+        { name: '天气', description: '实时天气查询，支持全国城市天气数据获取与趋势分析。', employeeType: 'api' },
+        { name: '新闻', description: '多源新闻聚合，关键词搜索、分类浏览与热点追踪。', employeeType: 'llm' },
+        { name: '音乐', description: '根据场景与心情推荐适合的音乐内容。', employeeType: 'llm' },
+        { name: '电影', description: '按评分、类型和年份筛选高质量电影。', employeeType: 'llm' },
+        { name: '川哥', description: '数据分析、文档生成和信息查询的一站式助手。', employeeType: 'llm' }
+      ];
+      const icon = (name) => { const node = document.createElement('i'); node.setAttribute('data-lucide', name); return node; };
+      const refreshIcons = () => window.lucide && window.lucide.createIcons({ attrs: { 'stroke-width': 1.8 } });
+      const rowsOf = (payload) => Array.isArray(payload) ? payload : Array.isArray(payload && payload.data) ? payload.data : Array.isArray(payload && payload.items) ? payload.items : [];
+      const pick = (entry, ...keys) => keys.map((key) => entry && entry[key]).find((value) => value !== undefined && value !== null);
+      const iconFor = (employee) => { const name = String(pick(employee, 'name') || ''); if (name.includes('天气')) return 'cloud-sun'; if (name.includes('新闻')) return 'newspaper'; if (name.includes('音乐')) return 'music-2'; if (name.includes('电影')) return 'clapperboard'; if (name.includes('川')) return 'sparkles'; return pick(employee, 'employeeType', 'employee_type') === 'api' ? 'radio-tower' : 'bot'; };
+      function render(employees) {
+        grid.replaceChildren();
+        employees.forEach((employee, index) => {
+          const name = pick(employee, 'name') || `员工 ${index + 1}`;
+          const card = document.createElement('button'); card.type = 'button'; card.className = 'employee-card';
+          const top = document.createElement('div'); top.className = 'employee-card-top'; const avatar = document.createElement('span'); avatar.className = 'employee-avatar'; avatar.style.background = [`linear-gradient(135deg,#f59e0b,#e87831)`, `linear-gradient(135deg,#2584c6,#176aa6)`, `linear-gradient(135deg,#d7579e,#8756b8)`, `linear-gradient(135deg,#8061c6,#456cc1)`, `linear-gradient(135deg,#23a67d,#14765b)`][index % 5]; avatar.append(icon(iconFor(employee))); const type = document.createElement('span'); type.className = 'employee-type'; type.textContent = pick(employee, 'employeeType', 'employee_type') === 'api' ? '实时服务' : '智能助手'; top.append(avatar, type);
+          card.append(top, Object.assign(document.createElement('h2'), { textContent: `@${name}` }), Object.assign(document.createElement('p'), { textContent: pick(employee, 'description') || '专业数字员工，随时为您服务。' }));
+          const footer = document.createElement('footer'); footer.append(icon('arrow-up-right'), document.createTextNode(`使用 @${name} 开始对话`)); card.append(footer);
+          card.addEventListener('click', () => window.location.assign(`/chat?employee=${encodeURIComponent(name)}`)); grid.append(card);
+        });
+        refreshIcons();
+      }
+      async function load() {
+        try {
+          const response = await fetch('/api/chat/employees', { credentials: 'same-origin' });
+          if (response.status === 401) return window.location.assign('/login');
+          const data = await response.json(); const employees = rowsOf(data); render(employees.length ? employees : fallback);
+        } catch (_) { render(fallback); }
+      }
+      refreshIcons(); load();
+    })();
+  </script>
+</body>
+</html>

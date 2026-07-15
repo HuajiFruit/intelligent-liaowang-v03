@@ -1,0 +1,17 @@
+node_modules/
+venv/
+.venv/
+__pycache__/
+.env
+.env.*
+!.env.example
+
+# Local databases, WAL/SHM files and generated employee documents
+data/*.db
+data/*.db-*
+data/dgUser/
+
+# Generated demo media and temporary frames
+*.mp4
+*.mov
+demo-frames/*.tmp
